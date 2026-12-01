@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SAKI-BOMB.CRT // RETRO TERMINAL</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="screen-holder" aria-label="Retro CRT Portfolio Terminal">
+    <canvas id="screen" tabindex="0"></canvas>
+  </main>
+
+  <!-- Full-Color Artwork Lightbox Overlay (optional toggle from CRT Art Gallery) -->
+  <div id="colorLightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Full color artwork preview">
+    <div class="lightbox-frame">
+      <div class="lightbox-bar">
+        <span id="lightboxTitle">ARTWORK // FULL COLOR</span>
+        <button id="closeLightboxBtn" type="button">CLOSE [X]</button>
+      </div>
+      <img id="lightboxImg" src="" alt="" />
+      <div id="lightboxCaption" class="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <!-- Quick Customize Drawer (opened via G key or CUSTOMIZE CTA) -->
+  <div id="customizeOverlay" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Customize Portfolio">
+    <div class="customize-frame">
+      <div class="lightbox-bar">
+        <span>PORTFOLIO DATA // CUSTOMIZE</span>
+        <button id="closeCustomizeBtn" type="button">CLOSE [X]</button>
+      </div>
+      <form id="customizeForm" class="customize-form">
+        <label>
+          <span>OPERATOR NAME</span>
+          <input id="custName" type="text" maxlength="40" required />
+        </label>
+        <label>
+          <span>TAGLINE / ROLE</span>
+          <input id="custRole" type="text" maxlength="70" required />
+        </label>
+        <label>
+          <span>CURRENT PROJECT TITLE</span>
+          <input id="custCurrentTitle" type="text" maxlength="50" required />
+        </label>
+        <label>
+          <span>CURRENT PROJECT SUMMARY</span>
+          <textarea id="custCurrentDesc" rows="3"></textarea>
+        </label>
+        <label>
+          <span>CONTACT / GITHUB</span>
+          <input id="custContact" type="text" maxlength="80" />
+        </label>
+        <div class="customize-actions">
+          <button id="resetCustBtn" type="button" class="btn-outline">RESET DEFAULTS</button>
+          <button type="submit" class="btn-solid">SAVE TO TERMINAL ↵</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="crt.js"></script>
+  <script src="models3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

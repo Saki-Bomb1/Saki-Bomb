@@ -1,0 +1,217 @@
+:root {
+  color-scheme: dark;
+  --phosphor: #ff8c33;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000000;
+  color: var(--phosphor);
+  font-family: "Share Tech Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  user-select: none;
+}
+
+#screen-holder {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000000;
+  padding: 10px;
+}
+
+#screen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 1540px;
+  max-height: 100%;
+  outline: none;
+  cursor: default;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Optional Full-Color Artwork Lightbox & Customize Overlay */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.lightbox-frame,
+.customize-frame {
+  width: 100%;
+  max-width: 960px;
+  background: #07090d;
+  border: 1px solid var(--phosphor);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--phosphor) 35%, transparent);
+  color: var(--phosphor);
+}
+
+.customize-frame {
+  max-width: 520px;
+}
+
+.lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--phosphor) 50%, transparent);
+  font-size: 0.92rem;
+  letter-spacing: 0.06em;
+}
+
+.lightbox-bar button {
+  background: transparent;
+  border: 1px solid var(--phosphor);
+  color: var(--phosphor);
+  font-family: inherit;
+  font-size: 0.82rem;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.lightbox-bar button:hover {
+  background: var(--phosphor);
+  color: #05070a;
+}
+
+#lightboxImg {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  background: #020305;
+}
+
+.lightbox-caption {
+  padding: 12px 16px;
+  font-size: 0.88rem;
+  opacity: 0.9;
+  border-top: 1px solid color-mix(in srgb, var(--phosphor) 35%, transparent);
+}
+
+.customize-form {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.customize-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+.customize-form input,
+.customize-form textarea {
+  width: 100%;
+  background: #0d1018;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 55%, transparent);
+  color: var(--phosphor);
+  font-family: inherit;
+  font-size: 0.94rem;
+  padding: 8px 10px;
+  outline: none;
+}
+
+.customize-form input:focus,
+.customize-form textarea:focus {
+  border-color: var(--phosphor);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--phosphor) 35%, transparent);
+}
+
+.customize-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.btn-outline,
+.btn-solid {
+  font-family: inherit;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--phosphor) 60%, transparent);
+  color: var(--phosphor);
+}
+
+.btn-solid {
+  background: var(--phosphor);
+  border: 1px solid var(--phosphor);
+  color: #05070a;
+  font-weight: 700;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 768px) {
+  #screen-holder {
+    padding: 4px;
+  }
+
+  .lightbox {
+    padding: 12px;
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .lightbox-frame,
+  .customize-frame {
+    margin: auto 0;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+
+  .lightbox-bar {
+    padding: 10px 12px;
+    font-size: 0.82rem;
+  }
+
+  .customize-form {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .customize-actions {
+    flex-direction: column-reverse;
+  }
+
+  .btn-outline,
+  .btn-solid {
+    width: 100%;
+    padding: 10px 12px;
+  }
+}
