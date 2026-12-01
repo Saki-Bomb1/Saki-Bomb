@@ -1,5 +1,5 @@
 (() => {
-  const STORAGE_KEY = "retro_crt_portfolio_v1";
+  const SITE_BRAND = "SAKI-BOMB.IO";
 
   const PHOSPHORS = [
     { name: "PURPLE", hex: "#b87cff", rgb: [0.72, 0.49, 1.0] },
@@ -12,34 +12,15 @@
     { name: "CYAN", hex: "#2ef2ff", rgb: [0.18, 0.95, 1.0] },
   ];
 
-  const DEFAULT_PROFILE = {
-    name: "CREATIVE BUILDER",
+  // Static Site Profile Settings (edit directly here)
+  const profile = {
+    name: "MASAKI ISAGO",
     role: "DEVELOPER · DIGITAL ARTIST · MODDER",
     currentTitle: "GET STUFF DONE QUICKLY",
     currentDesc:
       "ZERO-DEPENDENCY POMODORO TIMER WITH CLICK-TO-TYPE COUNTDOWN, FOCUS QUEUE, WEB AUDIO CHIME, AND CANVAS 2D CELEBRATION FIREWORKS.",
     contact: "GITHUB.COM/YOURNAME  //  YOU@EXAMPLE.COM",
   };
-
-  function loadProfile() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return { ...DEFAULT_PROFILE, ...JSON.parse(raw) };
-    } catch {
-      // ignore
-    }
-    return { ...DEFAULT_PROFILE };
-  }
-
-  let profile = loadProfile();
-
-  function saveProfile() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    } catch {
-      // ignore
-    }
-  }
 
   function getTracks() {
     return [
@@ -179,8 +160,8 @@
   // Sample rotating comms messages (edit these anytime!)
   const COMM_MESSAGES = [
     [
-      "HEY! WELCOME TO SAKI-BOMB.CRT — THANKS FOR TUNING IN.",
-      "USE THE ANALOG TERMINAL DECK BELOW TO EXPLORE MY WORK.",
+      `HEY! WELCOME TO ${SITE_BRAND} — THANKS FOR TUNING IN.`,
+      "USE THE CHANNEL SELECTOR TO EXPLORE MY LINKS & WORK.",
     ],
     [
       "CURRENTLY BUILDING 'GET STUFF DONE QUICKLY' — A FOCUS TIMER",
@@ -240,7 +221,7 @@
   // Display / CRT Config
   const DEFAULT_CRT = {
     phosphorIndex: 2, // ORANGE
-    gain: 100,
+    gain: 112,
     curvature: 0, // 0%..100% (mapped to 0..160 shader curve)
     glow: 40,
     rasterMode: "ascii", // "ascii" | "blocks"
@@ -333,8 +314,8 @@
   ];
   let COLS = 84;
   let ROWS = 46;
-  let PAD_X = 62;
-  let PAD_Y = 38;
+  let PAD_X = 34;
+  let PAD_Y = 24;
   let BUF_W = Math.round(COLS * CELL_W + PAD_X * 2);
   let BUF_H = Math.round(ROWS * CELL_H + PAD_Y * 2);
 
@@ -348,15 +329,15 @@
     if (nextMobile === isMobileLayout) return;
     isMobileLayout = nextMobile;
     if (isMobileLayout) {
-      COLS = 44;
-      ROWS = 64;
-      PAD_X = 34;
-      PAD_Y = 34;
+      COLS = 36;
+      ROWS = 52;
+      PAD_X = 20;
+      PAD_Y = 20;
     } else {
       COLS = 84;
       ROWS = 46;
-      PAD_X = 62;
-      PAD_Y = 38;
+      PAD_X = 34;
+      PAD_Y = 24;
     }
     BUF_W = Math.round(COLS * CELL_W + PAD_X * 2);
     BUF_H = Math.round(ROWS * CELL_H + PAD_Y * 2);
@@ -529,7 +510,7 @@
     bCtx.restore();
   }
 
-  function drawInvertedBox(col, row, wCols, hRows, lines, { padCols = 1, alpha = 0.98, size = 17.6 } = {}) {
+  function drawInvertedBox(col, row, wCols, hRows, lines, { padCols = 1, alpha = 0.98, size = 18.8, lineStep = 1 } = {}) {
     const x = cellX(col);
     const y = cellY(row) - 2;
     const w = wCols * CELL_W;
@@ -541,7 +522,7 @@
     bCtx.fillStyle = "#000000";
     bCtx.textBaseline = "top";
     lines.forEach((line, idx) => {
-      bCtx.fillText(line, cellX(col + padCols), cellY(row + idx) + 1);
+      bCtx.fillText(line, cellX(col + padCols), cellY(row + idx * lineStep) + 1);
     });
   }
 
@@ -667,17 +648,12 @@
     playBlip(740, 0.09);
   }
 
-  // Lightbox & Customize Overlays
+  // Full-Color Artwork Lightbox Overlay
   const colorLightbox = document.getElementById("colorLightbox");
   const lightboxImg = document.getElementById("lightboxImg");
   const lightboxTitle = document.getElementById("lightboxTitle");
   const lightboxCaption = document.getElementById("lightboxCaption");
   const closeLightboxBtn = document.getElementById("closeLightboxBtn");
-
-  const customizeOverlay = document.getElementById("customizeOverlay");
-  const closeCustomizeBtn = document.getElementById("closeCustomizeBtn");
-  const customizeForm = document.getElementById("customizeForm");
-  const resetCustBtn = document.getElementById("resetCustBtn");
 
   function openColorLightbox(art) {
     lightboxImg.src = art.src;
@@ -692,52 +668,9 @@
     screenCanvas.focus();
   }
 
-  function openCustomizeOverlay() {
-    document.getElementById("custName").value = profile.name;
-    document.getElementById("custRole").value = profile.role;
-    document.getElementById("custCurrentTitle").value = profile.currentTitle;
-    document.getElementById("custCurrentDesc").value = profile.currentDesc;
-    document.getElementById("custContact").value = profile.contact;
-    customizeOverlay.classList.remove("hidden");
-    document.getElementById("custName").focus();
-  }
-
-  function closeCustomizeOverlay() {
-    customizeOverlay.classList.add("hidden");
-    screenCanvas.focus();
-  }
-
   closeLightboxBtn.addEventListener("click", closeColorLightbox);
   colorLightbox.addEventListener("click", (e) => {
     if (e.target === colorLightbox) closeColorLightbox();
-  });
-
-  closeCustomizeBtn.addEventListener("click", closeCustomizeOverlay);
-  customizeOverlay.addEventListener("click", (e) => {
-    if (e.target === customizeOverlay) closeCustomizeOverlay();
-  });
-
-  customizeForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    profile.name = document.getElementById("custName").value.trim().toUpperCase() || DEFAULT_PROFILE.name;
-    profile.role = document.getElementById("custRole").value.trim().toUpperCase() || DEFAULT_PROFILE.role;
-    profile.currentTitle =
-      document.getElementById("custCurrentTitle").value.trim().toUpperCase() || DEFAULT_PROFILE.currentTitle;
-    profile.currentDesc =
-      document.getElementById("custCurrentDesc").value.trim().toUpperCase() || DEFAULT_PROFILE.currentDesc;
-    profile.contact = document.getElementById("custContact").value.trim().toUpperCase() || DEFAULT_PROFILE.contact;
-    saveProfile();
-    scrambleStart = performance.now();
-    closeCustomizeOverlay();
-    setStatus("PORTFOLIO DATA UPDATED AND SAVED TO LOCAL STORAGE.");
-  });
-
-  resetCustBtn.addEventListener("click", () => {
-    profile = { ...DEFAULT_PROFILE };
-    saveProfile();
-    scrambleStart = performance.now();
-    closeCustomizeOverlay();
-    setStatus("PORTFOLIO DATA RESTORED TO DEFAULTS.");
   });
 
   // CLI Command Execution
@@ -775,8 +708,6 @@
       replayBoot();
     } else if (cmd.includes("secret") || cmd.includes("signal") || cmd.includes("egg")) {
       openModal("secret");
-    } else if (cmd.includes("edit") || cmd.includes("custom")) {
-      openCustomizeOverlay();
     } else if (cmd === "clear") {
       setStatus("TERMINAL CLEARED. TYPE 'HELP' FOR COMMANDS.");
     } else {
@@ -879,16 +810,16 @@
     const progress = Math.max(0, Math.min(1, elapsed / BOOT_DURATION));
 
     if (isMobileLayout) {
-      drawText("PHASE 01 / 44x64", 1, 1.2, { alpha: 0.72, size: 15.5 });
-      drawRightText("LIVE FIELD", 1.2, { alpha: 0.72, size: 15.5 });
-      drawCenteredText("S A K I - B O M B  /  SIGNAL GENESIS", 3.4, { alpha: 0.96, bold: true, size: 16.5 });
+      drawText("PHASE 01 / 36x52", 1, 0.9, { alpha: 0.82, size: 16.5 });
+      drawRightText("LIVE FIELD", 0.9, { alpha: 0.82, size: 16.5 });
+      drawCenteredText("S A K I - B O M B  /  SIGNAL GENESIS", 2.9, { alpha: 0.98, bold: true, size: 18.2 });
 
-      const meshCols = 42;
-      const meshSize = 18.4;
+      const meshCols = 34;
+      const meshSize = 19.0;
       const bootRows = window.ASCII3D.renderMeshToGrid(
         "sakibomb",
         meshCols,
-        26,
+        20,
         0.14,
         0.7 + elapsed * 0.0014,
         0.0,
@@ -898,32 +829,32 @@
       );
       bCtx.save();
       bCtx.font = `500 ${meshSize}px "Share Tech Mono", "IBM Plex Mono", monospace`;
-      bCtx.fillStyle = "rgba(255,255,255,0.94)";
+      bCtx.fillStyle = "rgba(255,255,255,0.96)";
       bCtx.textBaseline = "top";
       const meshW = bCtx.measureText("M".repeat(meshCols)).width;
       const meshX = Math.round((BUF_W - meshW) * 0.5);
       bootRows.forEach((line, i) => {
-        bCtx.fillText(line, meshX, cellY(11.5 + i));
+        bCtx.fillText(line, meshX, cellY(8.5 + i));
       });
       bCtx.restore();
 
-      const barCols = 28;
+      const barCols = 22;
       const filled = Math.max(0, Math.min(barCols, Math.floor(progress * barCols)));
       const pctStr = `${String(Math.floor(progress * 100)).padStart(3, " ")}%`;
       const bar = `[${"=".repeat(filled)}${".".repeat(barCols - filled)}] ${pctStr}`;
 
-      drawCenteredText("INITIATING COMMUNICATION...", 44.5, { alpha: 0.92, bold: true, size: 17 });
-      drawCenteredText("GENERATING PROJECT FILES...", 46.6, { alpha: 0.86, bold: true, size: 17 });
-      drawCenteredText(bar, 50.2, { alpha: 0.98, bold: true, size: 17.8 });
-      drawCenteredText("[ TAP ANYWHERE TO SKIP ]", 54.2, { alpha: 0.7, size: 16.5 });
+      drawCenteredText("INITIATING COMMUNICATION...", 34.0, { alpha: 0.96, bold: true, size: 19.2 });
+      drawCenteredText("GENERATING PROJECT FILES...", 36.2, { alpha: 0.9, bold: true, size: 19.2 });
+      drawCenteredText(bar, 39.8, { alpha: 0.98, bold: true, size: 20.0 });
+      drawCenteredText("[ TAP ANYWHERE TO SKIP ]", 44.2, { alpha: 0.82, size: 18.5 });
     } else {
-      drawText("PHASE 01 / 84x46", 1, 1, { alpha: 0.72, size: 17 });
-      drawCenteredText("S A K I - B O M B  /  SIGNAL GENESIS", 1, { alpha: 0.96, bold: true, size: 18 });
-      drawRightText("MONOCHROME / LIVE FIELD", 1, { alpha: 0.72, size: 17 });
+      drawText("PHASE 01 / 84x46", 1, 1, { alpha: 0.84, size: 18.5 });
+      drawCenteredText("S A K I - B O M B  /  SIGNAL GENESIS", 1, { alpha: 0.98, bold: true, size: 20.5 });
+      drawRightText("MONOCHROME / LIVE FIELD", 1, { alpha: 0.84, size: 18.5 });
 
       // Rotating 3D ASCII Saki-Bomb character dead-centered in pixel space
       const meshCols = 58;
-      const meshSize = 18.2;
+      const meshSize = 18.6;
       const bootRows = window.ASCII3D.renderMeshToGrid(
         "sakibomb",
         meshCols,
@@ -937,7 +868,7 @@
       );
       bCtx.save();
       bCtx.font = `500 ${meshSize}px "Share Tech Mono", "IBM Plex Mono", monospace`;
-      bCtx.fillStyle = "rgba(255,255,255,0.94)";
+      bCtx.fillStyle = "rgba(255,255,255,0.96)";
       bCtx.textBaseline = "top";
       const meshW = bCtx.measureText("M".repeat(meshCols)).width;
       const meshX = Math.round((BUF_W - meshW) * 0.5);
@@ -951,13 +882,13 @@
       const pctStr = `${String(Math.floor(progress * 100)).padStart(3, " ")}%`;
       const bar = `[${"=".repeat(filled)}${".".repeat(38 - filled)}] ${pctStr}`;
 
-      drawCenteredText("INITIATING COMMUNICATION... GENERATING PROJECT FILES...", 36.6, {
-        alpha: 0.92,
+      drawCenteredText("INITIATING COMMUNICATION... GENERATING PROJECT FILES...", 36.2, {
+        alpha: 0.96,
         bold: true,
-        size: 17.4,
+        size: 20.0,
       });
-      drawCenteredText(bar, 39.0, { alpha: 0.98, bold: true, size: 18 });
-      drawCenteredText("[ CLICK ANYWHERE TO SKIP SEQUENCE ]", 41.8, { alpha: 0.68, size: 16.5 });
+      drawCenteredText(bar, 38.8, { alpha: 0.98, bold: true, size: 20.5 });
+      drawCenteredText("[ CLICK ANYWHERE TO SKIP SEQUENCE ]", 41.8, { alpha: 0.82, size: 18.8 });
     }
 
     registerHit("boot-skip", 0, 0, COLS, ROWS, () => {
@@ -975,10 +906,10 @@
     const t = Math.max(0, Math.min(1, elapsed / TRANSITION_DURATION));
     const hexGlyphs = "0123456789ABCDEF/:#%*+=<>";
     const lockMsg = isMobileLayout
-      ? ">> SIGNAL LOCKED // SAKI-BOMB.CRT <<"
-      : ">> SIGNAL LOCKED // MOUNTING SAKI-BOMB.CRT <<";
+      ? `>> SIGNAL LOCKED // ${SITE_BRAND} <<`
+      : `>> SIGNAL LOCKED // MOUNTING ${SITE_BRAND} <<`;
     const lockCol = Math.max(1, Math.floor((COLS - lockMsg.length) / 2));
-    const lockRow = isMobileLayout ? 31.0 : 21.5;
+    const lockRow = isMobileLayout ? 25.0 : 21.5;
 
     if (t < 0.24) {
       // Phase 1: Horizontal CRT sync tear + digital packet dissolve (~0.72s)
@@ -1080,7 +1011,7 @@
       scrambleStart = now;
       commStartTime = now;
       commLastTypedCount = 0;
-      setStatus("COMMUNICATION ESTABLISHED. WELCOME TO SAKI-BOMB.CRT.");
+      setStatus(`COMMUNICATION ESTABLISHED. WELCOME TO ${SITE_BRAND}.`);
     }
   }
 
@@ -1241,32 +1172,32 @@
     const activeChar = (typeof commState === "object" && commState.activeChar ? commState.activeChar : "").toUpperCase();
 
     const col = 1;
-    const row = isMobileLayout ? 2.5 : 3;
-    const wCols = isMobileLayout ? 13.0 : 14.8;
-    const hRows = isMobileLayout ? 5.0 : 4.4;
+    const row = isMobileLayout ? 2.1 : 2.9;
+    const wCols = isMobileLayout ? 10.6 : 14.8;
+    const hRows = isMobileLayout ? 5.8 : 4.6;
     const x = cellX(col);
     const y = cellY(row) - 2;
     const w = wCols * CELL_W;
     const h = hRows * CELL_H + 3;
 
     // Crisp 1px CRT frame around analyzer
-    bCtx.strokeStyle = "rgba(255,255,255,0.72)";
-    bCtx.lineWidth = 1.4;
+    bCtx.strokeStyle = "rgba(255,255,255,0.8)";
+    bCtx.lineWidth = 1.5;
     bCtx.strokeRect(x, y, w, h);
 
     // Mini header inside analyzer box
-    drawText(isSpeaking ? "RX // VOICE" : "RX // IDLE ", col + 0.5, row + 0.12, {
-      alpha: isSpeaking ? 0.96 : 0.65,
+    drawText(isSpeaking ? "RX // VOICE" : "RX // IDLE ", col + 0.45, row + 0.14, {
+      alpha: isSpeaking ? 0.98 : 0.78,
       bold: true,
-      size: isMobileLayout ? 13.0 : 13.6,
+      size: isMobileLayout ? 14.5 : 15.6,
     });
 
     // Subtle divider under mini header
-    const barTop = y + 23;
+    const barTop = y + 25;
     const barBottom = y + h - 8;
-    const padInner = isMobileLayout ? 8 : 10;
+    const padInner = isMobileLayout ? 7 : 10;
     const innerW = w - padInner * 2;
-    const visibleBars = isMobileLayout ? 8 : SPECTRUM_BARS;
+    const visibleBars = isMobileLayout ? 7 : SPECTRUM_BARS;
     const slotW = innerW / visibleBars;
     const barW = Math.max(6, slotW - 5);
     const segStep = 7;
@@ -1404,11 +1335,11 @@
     const msgNum = `${String((commIndex % COMM_MESSAGES.length) + 1).padStart(2, "0")}/${String(COMM_MESSAGES.length).padStart(2, "0")}`;
 
     if (isMobileLayout) {
-      const mobileCols = 45;
+      const mobileCols = 35;
       const flatFull = fullText.replace(/\n/g, " ");
-      const fullWrapped = wrapText(flatFull, mobileCols - 1).slice(0, 3);
+      const fullWrapped = wrapText(flatFull, mobileCols - 1).slice(0, 4);
       let rem = visibleChars;
-      const displayLines = ["", "", ""];
+      const displayLines = ["", "", "", ""];
       let cursorLine = 0;
       for (let li = 0; li < fullWrapped.length; li++) {
         const seg = fullWrapped[li];
@@ -1421,15 +1352,15 @@
       displayLines[cursorLine] = (displayLines[cursorLine] || "") + cursor;
 
       const headerLeft = `COMM [${msgNum}]`;
-      const stateTag = isTyping ? "● TRANSMITTING..." : "● LIVE [TAP NEXT]";
+      const stateTag = isTyping ? "● TX..." : "● TAP NEXT";
       const padSpaces = Math.max(2, mobileCols - headerLeft.length - stateTag.length);
       const headerLine = `${headerLeft}${" ".repeat(padSpaces)}${stateTag}`;
 
-      const boxLines = [headerLine, "-".repeat(mobileCols), displayLines[0], displayLines[1], displayLines[2]];
-      drawInvertedBox(14.8, 2.5, 28.2, 5.0, boxLines, { padCols: 0.75, size: 15.0 });
+      const boxLines = [headerLine, "-".repeat(mobileCols), displayLines[0], displayLines[1], displayLines[2], displayLines[3]];
+      drawInvertedBox(12.2, 2.1, 22.8, 5.8, boxLines, { padCols: 0.6, size: 16.4, lineStep: 0.92 });
 
       if (!activeModal) {
-        registerHit("comm-next", 14.8, 2.5, 28.2, 5.0, () => {
+        registerHit("comm-next", 12.2, 2.1, 22.8, 5.8, () => {
           commIndex = (commIndex + 1) % COMM_MESSAGES.length;
           commStartTime = performance.now();
           commLastTypedCount = 0;
@@ -1449,10 +1380,10 @@
         typedLines[1] || "",
       ];
 
-      drawInvertedBox(17, 3, 65, 4.4, boxLines, { padCols: 1.2, size: 16.8 });
+      drawInvertedBox(17, 2.9, 65, 4.6, boxLines, { padCols: 1.1, size: 19.2, lineStep: 1.05 });
 
       if (!activeModal) {
-        registerHit("comm-next", 17, 3, 65, 4.4, () => {
+        registerHit("comm-next", 17, 2.9, 65, 4.6, () => {
           commIndex = (commIndex + 1) % COMM_MESSAGES.length;
           commStartTime = performance.now();
           commLastTypedCount = 0;
@@ -1468,7 +1399,7 @@
   }
 
   // Retro Hardware UI Drawing Primitives (rendered inside the curved CRT glass)
-  function drawTactileButton(id, x, y, w, h, label, { active = false, inverted = false, fontSize = 14.8, onClick } = {}) {
+  function drawTactileButton(id, x, y, w, h, label, { active = false, inverted = false, fontSize = 16.2, onClick } = {}) {
     const isHov = hoveredId === id;
     const isPressed = pressedButtonId === id && performance.now() < pressedUntil;
     const offset = isPressed ? 2 : 0;
@@ -1530,16 +1461,16 @@
       bCtx.strokeRect(ledX, ledY, 13, 11);
     }
 
-    bCtx.font = `700 14.5px "Share Tech Mono", "IBM Plex Mono", monospace`;
-    bCtx.fillStyle = `rgba(255,255,255,${isOn || isHov ? 0.96 : 0.65})`;
+    bCtx.font = `700 15.8px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = `rgba(255,255,255,${isOn || isHov ? 0.98 : 0.78})`;
     bCtx.textBaseline = "middle";
-    bCtx.fillText(label, x + 30, y + h * 0.5 + 0.5);
+    bCtx.fillText(label, x + 28, y + h * 0.5 + 0.5);
 
     // Right status tag
     const tag = isOn ? "ON" : "OFF";
     bCtx.textAlign = "right";
-    bCtx.fillStyle = `rgba(255,255,255,${isOn ? 0.95 : 0.45})`;
-    bCtx.fillText(tag, x + w - 9, y + h * 0.5 + 0.5);
+    bCtx.fillStyle = `rgba(255,255,255,${isOn ? 0.98 : 0.6})`;
+    bCtx.fillText(tag, x + w - 8, y + h * 0.5 + 0.5);
     bCtx.textAlign = "left";
     bCtx.textBaseline = "top";
 
@@ -1551,7 +1482,7 @@
     }
   }
 
-  function drawRotaryKnob({ id, cx, cy, label, valueText, value, min, max, step, onSet, onClickStep }) {
+  function drawRotaryKnob({ id, cx, cy, label, valueText, value, min, max, step, radius = 30, onSet, onClickStep }) {
     const isHov = hoveredId === id;
     const isDragging = activeKnobDrag && activeKnobDrag.id === id;
     const norm = Math.max(0, Math.min(1, (value - min) / (max - min)));
@@ -1559,47 +1490,47 @@
     const sweepAngle = Math.PI * 1.5; // 270 deg sweep
     const angle = startAngle + norm * sweepAngle;
 
-    const knobR = 30;
+    const knobR = radius;
 
     // Label above knob
-    bCtx.font = `700 14px "Share Tech Mono", "IBM Plex Mono", monospace`;
-    bCtx.fillStyle = `rgba(255,255,255,${isHov || isDragging ? 1.0 : 0.78})`;
+    bCtx.font = `700 15.5px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = `rgba(255,255,255,${isHov || isDragging ? 1.0 : 0.88})`;
     bCtx.textAlign = "center";
     bCtx.textBaseline = "top";
-    bCtx.fillText(label, cx, cy - knobR - 27);
+    bCtx.fillText(label, cx, cy - knobR - 26);
 
     // Minimalist simple circle body
     bCtx.beginPath();
     bCtx.arc(cx, cy, knobR, 0, Math.PI * 2);
     bCtx.fillStyle = isDragging ? "rgba(255,255,255,0.16)" : isHov ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.92)";
     bCtx.fill();
-    bCtx.strokeStyle = isDragging || isHov ? "rgba(255,255,255,1.0)" : "rgba(255,255,255,0.82)";
-    bCtx.lineWidth = isDragging ? 2.4 : 1.8;
+    bCtx.strokeStyle = isDragging || isHov ? "rgba(255,255,255,1.0)" : "rgba(255,255,255,0.86)";
+    bCtx.lineWidth = isDragging ? 2.6 : 2.0;
     bCtx.stroke();
 
     // Clean single indicator line from center toward rim
     bCtx.beginPath();
-    bCtx.moveTo(cx + Math.cos(angle) * 6, cy + Math.sin(angle) * 6);
+    bCtx.moveTo(cx + Math.cos(angle) * 5, cy + Math.sin(angle) * 5);
     bCtx.lineTo(cx + Math.cos(angle) * (knobR - 3), cy + Math.sin(angle) * (knobR - 3));
     bCtx.strokeStyle = "rgba(255,255,255,1.0)";
-    bCtx.lineWidth = 2.6;
+    bCtx.lineWidth = 2.8;
     bCtx.lineCap = "round";
     bCtx.stroke();
     bCtx.lineCap = "butt";
 
     // Minimal digital readout below knob
-    const pillW = 84;
-    const pillH = 20;
+    const pillW = 92;
+    const pillH = 22;
     const pillX = cx - pillW * 0.5;
-    const pillY = cy + knobR + 10;
-    bCtx.fillStyle = isDragging ? "rgba(255,255,255,0.96)" : "rgba(255,255,255,0.08)";
+    const pillY = cy + knobR + 8;
+    bCtx.fillStyle = isDragging ? "rgba(255,255,255,0.96)" : "rgba(255,255,255,0.1)";
     bCtx.fillRect(pillX, pillY, pillW, pillH);
-    bCtx.strokeStyle = `rgba(255,255,255,${isDragging || isHov ? 0.85 : 0.42})`;
-    bCtx.lineWidth = 1.0;
+    bCtx.strokeStyle = `rgba(255,255,255,${isDragging || isHov ? 0.9 : 0.52})`;
+    bCtx.lineWidth = 1.1;
     bCtx.strokeRect(pillX, pillY, pillW, pillH);
 
-    bCtx.font = `700 13.8px "Share Tech Mono", "IBM Plex Mono", monospace`;
-    bCtx.fillStyle = isDragging ? "#000000" : "rgba(255,255,255,0.94)";
+    bCtx.font = `700 15.2px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = isDragging ? "#000000" : "rgba(255,255,255,0.96)";
     bCtx.textBaseline = "middle";
     bCtx.fillText(valueText, cx, pillY + pillH * 0.5 + 0.5);
     bCtx.textAlign = "left";
@@ -1638,10 +1569,10 @@
       desktopDeckStep += desktopDeckStep < targetStep ? 1 : -1;
     }
 
-    const toggleW = 144;
-    const toggleH = 24;
+    const toggleW = 162;
+    const toggleH = 28;
     const toggleX = deckX + deckW - toggleW - 18;
-    const toggleY = deckY - 12;
+    const toggleY = deckY - 14;
 
     const toggleDeck = () => {
       desktopDeckOpen = !desktopDeckOpen;
@@ -1663,14 +1594,14 @@
       const quip = DECK_CLOSED_QUIPS[deckClosedMsgIdx % DECK_CLOSED_QUIPS.length];
       bCtx.textAlign = "center";
       bCtx.textBaseline = "middle";
-      bCtx.font = `700 17.5px "Share Tech Mono", "IBM Plex Mono", monospace`;
-      bCtx.fillStyle = "rgba(255,255,255,0.9)";
-      bCtx.fillText(quip, centerX, deckY + deckH * 0.42);
+      bCtx.font = `700 20.5px "Share Tech Mono", "IBM Plex Mono", monospace`;
+      bCtx.fillStyle = "rgba(255,255,255,0.96)";
+      bCtx.fillText(quip, centerX, deckY + deckH * 0.4);
 
       const telemetry = `PHOSPHOR: ${currentPhosphor().name}   |   GAIN: ${crtConfig.gain}%   |   GLOW: ${crtConfig.glow}%   |   SCANLINES: ${crtConfig.scanlines ? "ON" : "OFF"}   |   CLICK TO OPEN`;
-      bCtx.font = `500 14.2px "Share Tech Mono", "IBM Plex Mono", monospace`;
-      bCtx.fillStyle = "rgba(255,255,255,0.48)";
-      bCtx.fillText(telemetry, centerX, deckY + deckH * 0.64);
+      bCtx.font = `500 16.5px "Share Tech Mono", "IBM Plex Mono", monospace`;
+      bCtx.fillStyle = "rgba(255,255,255,0.72)";
+      bCtx.fillText(telemetry, centerX, deckY + deckH * 0.66);
       bCtx.restore();
 
       if (!activeModal) {
@@ -1950,49 +1881,50 @@
       desktopDeckOpen ? "▼ HIDE DECK" : "▲ OPEN DECK",
       {
         inverted: !desktopDeckOpen,
-        fontSize: 13.4,
+        fontSize: 15.2,
         onClick: toggleDeck,
       }
     );
   }
 
-  // Compact Mobile Portrait Analog CRT Deck (2x2 Knobs + 2x2 Switches + Track/Defaults Bar)
+  // Compact Mobile Portrait Analog CRT Deck (36x52 grid: 2x2 Knobs + 2x2 Switches + Footer Bar)
   function drawMobileAnalogDeck() {
     const deckX = cellX(1);
-    const deckY = cellY(35.0);
-    const deckW = 42 * CELL_W;
-    const deckH = 25.4 * CELL_H;
+    const deckY = cellY(30.2);
+    const deckW = 34 * CELL_W;
+    const deckH = 19.6 * CELL_H;
 
     // Outer double hardware bezel
     bCtx.fillStyle = "rgba(0,0,0,0.88)";
     bCtx.fillRect(deckX, deckY, deckW, deckH);
-    bCtx.strokeStyle = "rgba(255,255,255,0.78)";
+    bCtx.strokeStyle = "rgba(255,255,255,0.84)";
     bCtx.lineWidth = 1.6;
     bCtx.strokeRect(deckX, deckY, deckW, deckH);
 
-    bCtx.strokeStyle = "rgba(255,255,255,0.22)";
+    bCtx.strokeStyle = "rgba(255,255,255,0.24)";
     bCtx.lineWidth = 1;
     bCtx.strokeRect(deckX + 4, deckY + 4, deckW - 8, deckH - 8);
 
     const deckTitle = " ANALOG CRT DECK // DRAG OR TAP ";
-    const titleW = deckTitle.length * 8.4;
+    const titleW = deckTitle.length * 8.6;
     bCtx.fillStyle = "#000000";
-    bCtx.fillRect(deckX + 16, deckY - 8, titleW, 16);
-    bCtx.font = `700 13.6px "Share Tech Mono", "IBM Plex Mono", monospace`;
-    bCtx.fillStyle = "rgba(255,255,255,0.92)";
+    bCtx.fillRect(deckX + 14, deckY - 9, titleW, 18);
+    bCtx.font = `700 14.6px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = "rgba(255,255,255,0.96)";
     bCtx.textBaseline = "top";
-    bCtx.fillText(deckTitle, deckX + 18, deckY - 7);
+    bCtx.fillText(deckTitle, deckX + 16, deckY - 8);
 
-    // 2x2 Rotary Knobs with generous thumb spacing
+    // 2x2 Rotary Knobs cleanly spaced inside 384px height
     const colLeftX = deckX + deckW * 0.27;
     const colRightX = deckX + deckW * 0.73;
-    const knobRow1Y = deckY + 84;
-    const knobRow2Y = deckY + 216;
+    const knobRow1Y = deckY + 64;
+    const knobRow2Y = deckY + 168;
 
     drawRotaryKnob({
       id: "knob-gain",
       cx: colLeftX,
       cy: knobRow1Y,
+      radius: 23,
       label: "PHOSPHOR GAIN",
       valueText: `${crtConfig.gain}%`,
       value: crtConfig.gain,
@@ -2013,6 +1945,7 @@
       id: "knob-glow",
       cx: colRightX,
       cy: knobRow1Y,
+      radius: 23,
       label: "GLYPH GLOW",
       valueText: `${crtConfig.glow}%`,
       value: crtConfig.glow,
@@ -2033,6 +1966,7 @@
       id: "knob-curve",
       cx: colLeftX,
       cy: knobRow2Y,
+      radius: 23,
       label: "LENS CURVE",
       valueText: `${crtConfig.curvature}%`,
       value: crtConfig.curvature,
@@ -2053,6 +1987,7 @@
       id: "knob-color",
       cx: colRightX,
       cy: knobRow2Y,
+      radius: 23,
       label: "PHOSPHOR CLR",
       valueText: currentPhosphor().name,
       value: crtConfig.phosphorIndex,
@@ -2077,21 +2012,21 @@
     });
 
     // Horizontal divider above switches
-    const div1Y = deckY + 286;
-    bCtx.strokeStyle = "rgba(255,255,255,0.28)";
+    const div1Y = deckY + 224;
+    bCtx.strokeStyle = "rgba(255,255,255,0.32)";
     bCtx.lineWidth = 1.2;
     bCtx.beginPath();
-    bCtx.moveTo(deckX + 14, div1Y);
-    bCtx.lineTo(deckX + deckW - 14, div1Y);
+    bCtx.moveTo(deckX + 12, div1Y);
+    bCtx.lineTo(deckX + deckW - 12, div1Y);
     bCtx.stroke();
 
     // 2x2 Mechanical Toggle Switches
-    const pad = 16;
-    const swGapX = 12;
-    const swGapY = 10;
+    const pad = 12;
+    const swGapX = 10;
+    const swGapY = 8;
     const swW = (deckW - pad * 2 - swGapX) * 0.5;
     const swH = 38;
-    const swStartY = div1Y + 18;
+    const swStartY = div1Y + 12;
 
     drawRetroSwitch("sw-scan", deckX + pad, swStartY, swW, swH, "SCANLINES", crtConfig.scanlines, () => {
       crtConfig.scanlines = !crtConfig.scanlines;
@@ -2124,28 +2059,28 @@
     });
 
     // Horizontal divider above footer buttons
-    const div2Y = swStartY + swH * 2 + swGapY + 16;
-    bCtx.strokeStyle = "rgba(255,255,255,0.28)";
+    const div2Y = swStartY + swH * 2 + swGapY + 10;
+    bCtx.strokeStyle = "rgba(255,255,255,0.32)";
     bCtx.beginPath();
-    bCtx.moveTo(deckX + 14, div2Y);
-    bCtx.lineTo(deckX + deckW - 14, div2Y);
+    bCtx.moveTo(deckX + 12, div2Y);
+    bCtx.lineTo(deckX + deckW - 12, div2Y);
     bCtx.stroke();
 
     // 3-Button Deck Footer Pad
-    const btnY = div2Y + 16;
+    const btnY = div2Y + 10;
     const btnGap = 10;
     const btnW = (deckW - pad * 2 - btnGap * 2) / 3;
-    const btnH = 42;
+    const btnH = 40;
     drawTactileButton("deck-reboot", deckX + pad, btnY, btnW, btnH, "REBOOT", {
-      fontSize: 14.5,
+      fontSize: 15.8,
       onClick: () => triggerShutdown(),
     });
     drawTactileButton("deck-signal", deckX + pad + btnW + btnGap, btnY, btnW, btnH, "SIGNAL", {
-      fontSize: 14.5,
+      fontSize: 15.8,
       onClick: () => openModal("secret"),
     });
     drawTactileButton("deck-default", deckX + pad + (btnW + btnGap) * 2, btnY, btnW, btnH, "DEFAULTS", {
-      fontSize: 14.5,
+      fontSize: 15.8,
       onClick: () => {
         const prevAudio = crtConfig.audio;
         crtConfig = { ...DEFAULT_CRT };
@@ -2160,7 +2095,7 @@
     });
   }
 
-  // Portrait Pocket-CRT Mobile Terminal Layout (44 x 64 grid)
+  // Portrait Pocket-CRT Mobile Terminal Layout (36 x 52 grid — big, crisp, thumb-friendly text & boxes)
   function drawMobileMainTerminal(now, dt) {
     const tracks = getTracks();
     const track = tracks[activeTrack];
@@ -2170,27 +2105,27 @@
     }
 
     // 1. Top Status Bar
-    const shortName = String(profile.name || "SAKI-BOMB").slice(0, 26);
-    drawText(`↗${shortName}`, 1, 0.5, { alpha: 0.92, bold: true, size: 16.5 });
-    drawRightText("SAKI-BOMB.CRT ↗", 0.5, { alpha: 0.88, bold: true, size: 16.5 });
+    const shortName = String(profile.name || "SAKI-BOMB").slice(0, 22);
+    drawText(`↗${shortName}`, 1, 0.4, { alpha: 0.96, bold: true, size: 18.2 });
+    drawRightText(`${SITE_BRAND} ↗`, 0.4, { alpha: 0.94, bold: true, size: 18.2 });
 
     // 2. Stepped LED Audio Spectrum + Live Typing Comms Box
     const commState = drawCommMessageBox(now);
     drawAudioSpectrum(now, dt, commState);
 
-    // 3. Center Interactive 3D ASCII Stage (rows 8.6..30.6)
-    const stageHeader = scrambleText(`TRACK: ${track.headerTitle}`, now).slice(0, 56);
-    const dotsCount = Math.max(2, 62 - stageHeader.length);
-    drawText(`${stageHeader}${".".repeat(dotsCount)}`, 1, 8.6, { alpha: 0.96, bold: true, size: 17.2 });
-    drawText(truncateClean(scrambleText(track.subtitle, now), 70), 1, 9.9, { alpha: 0.72, size: 15.2 });
-    drawText(truncateClean(track.sceneTag, 70), 1, 11.1, { alpha: 0.88, size: 15.2 });
+    // 3. Center Interactive 3D ASCII Stage (rows 8.6..26.0)
+    const stageHeader = scrambleText(`TRACK: ${track.headerTitle}`, now).slice(0, 44);
+    const dotsCount = Math.max(2, 46 - stageHeader.length);
+    drawText(`${stageHeader}${".".repeat(dotsCount)}`, 1, 8.6, { alpha: 0.98, bold: true, size: 19.5 });
+    drawText(truncateClean(scrambleText(track.subtitle, now), 54), 1, 10.0, { alpha: 0.86, size: 16.8 });
+    drawText(truncateClean(track.sceneTag, 54), 1, 11.2, { alpha: 0.92, size: 16.6 });
 
-    const mobMeshCols = 44;
-    const mobMeshSize = 18.0;
+    const mobMeshCols = 36;
+    const mobMeshSize = 18.8;
     const meshRows = window.ASCII3D.renderMeshToGrid(
       track.mesh,
       mobMeshCols,
-      16,
+      11,
       rotX,
       rotY,
       0.04,
@@ -2200,63 +2135,62 @@
     );
     bCtx.save();
     bCtx.font = `500 ${mobMeshSize}px "Share Tech Mono", "IBM Plex Mono", monospace`;
-    bCtx.fillStyle = "rgba(255,255,255,0.94)";
+    bCtx.fillStyle = "rgba(255,255,255,0.96)";
     bCtx.textBaseline = "top";
     const mobMeshW = bCtx.measureText("M".repeat(mobMeshCols)).width;
     const mobMeshX = Math.round((BUF_W - mobMeshW) * 0.5);
     meshRows.forEach((line, i) => {
-      bCtx.fillText(line, mobMeshX, cellY(12.3 + i));
+      bCtx.fillText(line, mobMeshX, cellY(12.5 + i));
     });
     bCtx.restore();
 
     if (!activeModal) {
-      registerHit("stage-3d", 1, 12.0, 42, 16.5, () => {});
+      registerHit("stage-3d", 1, 12.2, 34, 11.6, () => {});
     }
 
     const ctrlX = cellX(1);
-    const ctrlTotalW = 42 * CELL_W;
+    const ctrlTotalW = 34 * CELL_W;
 
-    drawText(truncateClean(scrambleText(track.footerLine1, now), 70), 1, 28.8, { alpha: 0.84, size: 15.0 });
-    drawText(truncateClean(scrambleText(track.footerLine2, now), 70), 1, 30.1, { alpha: 0.68, size: 15.0 });
+    drawText(truncateClean(scrambleText(track.footerLine1, now), 54), 1, 24.0, { alpha: 0.9, size: 16.2 });
+    drawText(truncateClean(scrambleText(track.footerLine2, now), 54), 1, 25.25, { alpha: 0.78, size: 16.0 });
 
     // 4. Pocket Hardware Bay Mode Switcher ([ 01 // CHANNELS ] | [ 02 // ANALOG DECK ])
-    const tabY = cellY(31.9);
+    const tabY = cellY(26.9);
     const tabGap = 10;
     const tabW = (ctrlTotalW - tabGap) * 0.5;
-    const tabH = 40;
+    const tabH = 44;
     drawTactileButton("mob-tab-channels", ctrlX, tabY, tabW, tabH, "01 // CHANNELS", {
       inverted: mobileDeckTab === "channels",
       active: mobileDeckTab === "channels",
-      fontSize: 15.2,
+      fontSize: 16.8,
       onClick: () => {
         mobileDeckTab = "channels";
-        setStatus("CHANNELS & ACTIONS BAY ACTIVE.");
+        setStatus("CHANNELS BAY ACTIVE.");
         playBlip(540);
       },
     });
     drawTactileButton("mob-tab-deck", ctrlX + tabW + tabGap, tabY, tabW, tabH, "02 // ANALOG DECK", {
       inverted: mobileDeckTab === "deck",
       active: mobileDeckTab === "deck",
-      fontSize: 15.2,
+      fontSize: 16.8,
       onClick: () => {
         mobileDeckTab = "deck";
-        setStatus("ANALOG CRT HARDWARE DECK ACTIVE.");
+        setStatus("ANALOG CRT DECK ACTIVE.");
         playBlip(600);
       },
     });
 
-    // 5. Active Lower Bay
+    // 5. Active Lower Bay (rows 30.0..49.8)
     if (mobileDeckTab === "deck") {
       drawMobileAnalogDeck();
     } else {
-      // Channels Bay: 5 Clean Retro Linktree Boxes (rows 35.0..60.4)
-      drawText("CHANNEL SELECTOR // TAP TO ROUTE", 1, 35.0, { alpha: 0.78, bold: true, size: 15.2 });
-      drawText(".".repeat(70), 1, 36.0, { alpha: 0.42, size: 15.2 });
+      // Channels Bay: 5 Clean, Big Retro Linktree Boxes
+      drawText("CHANNEL SELECTOR // TAP TO ROUTE", 1, 30.0, { alpha: 0.88, bold: true, size: 16.6 });
 
       const linkBoxes = getChannelLinkBoxes(tracks);
-      const boxStartY = cellY(37.2);
-      const boxH = 78;
-      const boxGap = 14;
+      const boxStartY = cellY(31.4);
+      const boxH = 64;
+      const boxGap = 10;
       linkBoxes.forEach((item, idx) => {
         drawChannelLinkBox({
           id: `menu-${idx}`,
@@ -2275,7 +2209,7 @@
     }
 
     // 6. Micro Status Line
-    drawText(truncateClean(`↳ ${statusLine}`, 70), 1, 61.7, { alpha: 0.72, size: 15.0 });
+    drawText(truncateClean(`↳ ${statusLine}`, 54), 1, 50.5, { alpha: 0.86, size: 16.2 });
   }
 
   // Tactile Retro Linktree Channel Box (used for the 5 clean link boxes on Desktop & Mobile)
@@ -2308,17 +2242,17 @@
     }
 
     // Subtle vertical divider separating the [01] index cell from the link title
-    const idxW = 46;
-    bCtx.strokeStyle = fillSolid ? "rgba(0,0,0,0.28)" : `rgba(255,255,255,${isHov ? 0.45 : 0.25})`;
-    bCtx.lineWidth = 1.1;
+    const idxW = isMobileLayout ? 46 : 48;
+    bCtx.strokeStyle = fillSolid ? "rgba(0,0,0,0.32)" : `rgba(255,255,255,${isHov ? 0.55 : 0.34})`;
+    bCtx.lineWidth = 1.2;
     bCtx.beginPath();
     bCtx.moveTo(bx + idxW, by + 8);
     bCtx.lineTo(bx + idxW, by + h - 8);
     bCtx.stroke();
 
     // Index number [01..05]
-    bCtx.font = `700 17px "Share Tech Mono", "IBM Plex Mono", monospace`;
-    bCtx.fillStyle = fillSolid ? "#000000" : `rgba(255,255,255,${isHov ? 1.0 : 0.78})`;
+    bCtx.font = `700 ${isMobileLayout ? 19.5 : 19.5}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = fillSolid ? "#000000" : `rgba(255,255,255,${isHov ? 1.0 : 0.9})`;
     bCtx.textAlign = "center";
     bCtx.textBaseline = "middle";
     bCtx.fillText(num, bx + idxW * 0.5, by + h * 0.5 + 0.5);
@@ -2327,21 +2261,21 @@
     const textX = bx + idxW + 14;
     bCtx.textAlign = "left";
     bCtx.textBaseline = "top";
-    bCtx.font = `700 ${isMobileLayout ? 18 : 17.2}px "Share Tech Mono", "IBM Plex Mono", monospace`;
-    bCtx.fillStyle = fillSolid ? "#000000" : `rgba(255,255,255,${isHov ? 1.0 : 0.94})`;
-    bCtx.fillText(title, textX, by + Math.round(h * 0.2));
+    bCtx.font = `700 ${isMobileLayout ? 20.5 : 20.2}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = fillSolid ? "#000000" : `rgba(255,255,255,${isHov ? 1.0 : 0.98})`;
+    bCtx.fillText(title, textX, by + Math.round(h * 0.16));
 
     // Secondary Link Subtitle
-    bCtx.font = `500 ${isMobileLayout ? 14 : 13.4}px "Share Tech Mono", "IBM Plex Mono", monospace`;
-    bCtx.fillStyle = fillSolid ? "rgba(0,0,0,0.74)" : `rgba(255,255,255,${isHov ? 0.84 : 0.62})`;
+    bCtx.font = `500 ${isMobileLayout ? 15.2 : 15.2}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = fillSolid ? "rgba(0,0,0,0.82)" : `rgba(255,255,255,${isHov ? 0.92 : 0.78})`;
     bCtx.fillText(subtitle, textX, by + Math.round(h * 0.58));
 
-    // Right-aligned routing tag (OPEN ↗ / ↗)
+    // Right-aligned routing tag (OPEN ↗ / VIEW ▶)
     bCtx.textAlign = "right";
     bCtx.textBaseline = "middle";
-    bCtx.font = `700 14.2px "Share Tech Mono", "IBM Plex Mono", monospace`;
-    bCtx.fillStyle = fillSolid ? "#000000" : `rgba(255,255,255,${isHov ? 1.0 : 0.78})`;
-    bCtx.fillText(tag, bx + w - 14, by + h * 0.5 + 0.5);
+    bCtx.font = `700 ${isMobileLayout ? 15.8 : 16.0}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = fillSolid ? "#000000" : `rgba(255,255,255,${isHov ? 1.0 : 0.9})`;
+    bCtx.fillText(tag, bx + w - 12, by + h * 0.5 + 0.5);
     bCtx.restore();
 
     if (!activeModal && onClick) {
@@ -2384,8 +2318,8 @@
     }
 
     // 1. Top Status Bar
-    drawText(`↗${profile.name} / IN COMMUNICATION`, 1, 0.5, { alpha: 0.9, bold: true, size: 17.2 });
-    drawText("SAKI-BOMB.CRT ↗", 68, 0.5, { alpha: 0.88, bold: true, size: 17.2 });
+    drawText(`↗${profile.name} / IN COMMUNICATION`, 1, 0.4, { alpha: 0.96, bold: true, size: 19.2 });
+    drawRightText(`${SITE_BRAND} ↗`, 0.4, { alpha: 0.94, bold: true, size: 19.2 });
 
     // 2. Top-Right Live Typing Comms Box + Top-Left Audio Spectrum Analyzer
     const commState = drawCommMessageBox(now);
@@ -2393,10 +2327,10 @@
 
     // 3. Left Main Stage (~54 cols wide, rows 9.2..33.6)
     const stageHeader = scrambleText(`TRACK: ${track.headerTitle}`, now);
-    const dotsCount = Math.max(2, 50 - stageHeader.length);
-    drawText(`${stageHeader}${".".repeat(dotsCount)}`, 1, 9.4, { alpha: 0.96, bold: true, size: 18.2 });
-    drawText(scrambleText(track.subtitle, now), 1, 10.8, { alpha: 0.72, size: 16.4 });
-    drawText(track.sceneTag, 1, 12.1, { alpha: 0.88, size: 16.4 });
+    const dotsCount = Math.max(2, 44 - stageHeader.length);
+    drawText(`${stageHeader}${".".repeat(dotsCount)}`, 1, 9.2, { alpha: 0.98, bold: true, size: 21.0 });
+    drawText(scrambleText(track.subtitle, now), 1, 10.7, { alpha: 0.86, size: 18.2 });
+    drawText(track.sceneTag, 1, 12.0, { alpha: 0.92, size: 18.0 });
 
     // Interactive 3D ASCII Model Viewport
     const meshRows = window.ASCII3D.renderMeshToGrid(
@@ -2411,7 +2345,7 @@
       now / 1000
     );
     meshRows.forEach((line, i) => {
-      drawText(line, 1, 13.7 + i, { alpha: 0.94, size: 18 });
+      drawText(line, 1, 13.7 + i, { alpha: 0.96, size: 18.4 });
     });
 
     // Register 3D drag area when no modal is open
@@ -2420,23 +2354,23 @@
     }
 
     // Track Footer Caption
-    drawText(scrambleText(track.footerLine1, now), 1, 31.3, { alpha: 0.86, size: 16.4 });
-    drawText(scrambleText(track.footerLine2, now), 1, 32.6, { alpha: 0.72, size: 16.4 });
+    drawText(scrambleText(track.footerLine1, now), 1, 31.1, { alpha: 0.92, size: 18.0 });
+    drawText(scrambleText(track.footerLine2, now), 1, 32.5, { alpha: 0.84, size: 18.0 });
 
-    // 4. Right Sidebar (cols 56..82, rows 9.4..33.6 — Clean 5-Box Linktree Channel Selector)
+    // 4. Right Sidebar (cols 56..82, rows 9.2..33.6 — Clean 5-Box Linktree Channel Selector)
     const sideCol = 56;
     const sideW = 26;
     const sx = cellX(sideCol);
     const sw = sideW * CELL_W;
 
-    drawText("CODE / ART / PERSONAL", sideCol, 9.4, { alpha: 0.7, size: 16.2 });
-    drawText("CHANNEL SELECTOR", sideCol, 10.7, { alpha: 0.92, bold: true, size: 16.8 });
-    drawText(".".repeat(38), sideCol, 11.75, { alpha: 0.45, size: 15.5 });
+    drawText("CODE / ART / PERSONAL", sideCol, 9.2, { alpha: 0.82, size: 17.5 });
+    drawText("CHANNEL SELECTOR", sideCol, 10.55, { alpha: 0.98, bold: true, size: 19.2 });
+    drawText(".".repeat(34), sideCol, 11.65, { alpha: 0.55, size: 16.5 });
 
     const linkBoxes = getChannelLinkBoxes(tracks);
-    const boxStartY = cellY(12.9);
-    const boxH = 70;
-    const boxGap = 13;
+    const boxStartY = cellY(12.6);
+    const boxH = 74;
+    const boxGap = 11;
     linkBoxes.forEach((item, idx) => {
       drawChannelLinkBox({
         id: `menu-${idx}`,
@@ -2457,16 +2391,16 @@
     drawAnalogDeck(now, dt);
 
     // 6. Micro Status Line
-    drawText(`↳ ${statusLine}`, 1, 44.3, { alpha: 0.72, size: 15.6 });
+    drawText(`↳ ${statusLine}`, 1, 44.3, { alpha: 0.86, size: 17.2 });
   }
 
   // Modal Frame Helper (crisp 1px phosphor border + corner ticks + top-right X + bottom return bar)
   function drawModalChrome(title, now, col = 12, row = 6.5, wCols = 60, hRows = 31) {
     if (isMobileLayout) {
-      col = 1.2;
-      row = 3.0;
-      wCols = 41.6;
-      hRows = 57.5;
+      col = 1.0;
+      row = 2.0;
+      wCols = 34.0;
+      hRows = 48.0;
     }
 
     const anim = Math.max(0, Math.min(1, (now - modalOpenTime) / 140));
@@ -2481,36 +2415,36 @@
     bCtx.fillRect(x, y, w, h);
 
     // 1px crisp phosphor border + subtle corner ticks
-    bCtx.strokeStyle = "rgba(255, 255, 255, 0.92)";
-    bCtx.lineWidth = 1.5;
+    bCtx.strokeStyle = "rgba(255, 255, 255, 0.94)";
+    bCtx.lineWidth = 1.6;
     bCtx.strokeRect(x, y, w, h);
 
     // Header divider line
-    const divY = cellY(row + 2.2);
+    const divY = cellY(row + 2.3);
     if (anim > 0.3) {
       bCtx.beginPath();
       bCtx.moveTo(x, divY);
       bCtx.lineTo(x + w, divY);
-      bCtx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+      bCtx.strokeStyle = "rgba(255, 255, 255, 0.5)";
       bCtx.stroke();
 
-      const maxTitleChars = isMobileLayout ? 33 : 54;
+      const maxTitleChars = isMobileLayout ? 34 : 54;
       const safeTitle = String(title).slice(0, maxTitleChars);
-      drawText(safeTitle, col + 1.4, row + 0.65, { alpha: 0.98, bold: true, size: isMobileLayout ? 16.5 : 18.2 });
+      drawText(safeTitle, col + 1.2, row + 0.65, { alpha: 0.98, bold: true, size: isMobileLayout ? 18.2 : 19.6 });
       const xHov = hoveredId === "modal-close-x";
-      drawText("X", col + wCols - 2.8, row + 0.65, { alpha: xHov ? 1.0 : 0.85, bold: true, size: 18.2 });
-      registerHit("modal-close-x", col + wCols - 4.6, row + 0.1, 4.4, 2.0, () => closeModal(true));
+      drawText("X", col + wCols - 2.6, row + 0.65, { alpha: xHov ? 1.0 : 0.9, bold: true, size: 19.6 });
+      registerHit("modal-close-x", col + wCols - 4.4, row + 0.1, 4.2, 2.2, () => closeModal(true));
     }
 
     if (anim >= 0.95) {
-      const btnRow = row + hRows - (isMobileLayout ? 2.8 : 2.3);
+      const btnRow = row + hRows - (isMobileLayout ? 2.9 : 2.4);
       const hov = hoveredId === "modal-return";
       if (isMobileLayout) {
-        drawInvertedBox(col + 1.5, btnRow, wCols - 3, 1.8, ["  ◀ RETURN TO TERMINAL"], { padCols: 0.8, alpha: hov ? 1.0 : 0.92, size: 17 });
-        registerHit("modal-return", col + 1.5, btnRow, wCols - 3, 2.0, () => closeModal(true));
+        drawInvertedBox(col + 1.2, btnRow, wCols - 2.4, 2.0, ["  ◀ RETURN TO TERMINAL"], { padCols: 0.8, alpha: hov ? 1.0 : 0.94, size: 18.8 });
+        registerHit("modal-return", col + 1.2, btnRow, wCols - 2.4, 2.2, () => closeModal(true));
       } else {
-        drawInvertedRow(col + 2, btnRow, wCols - 4, "   ◀ RETURN TO TERMINAL", { alpha: hov ? 1.0 : 0.92 });
-        registerHit("modal-return", col + 2, btnRow, wCols - 4, 1.3, () => closeModal(true));
+        drawInvertedRow(col + 2, btnRow, wCols - 4, "   ◀ RETURN TO TERMINAL", { alpha: hov ? 1.0 : 0.94 });
+        registerHit("modal-return", col + 2, btnRow, wCols - 4, 1.4, () => closeModal(true));
       }
     }
 
@@ -2529,7 +2463,6 @@
         ["1 - 5", "3 TRACKS / ABOUT / DISPLAY"],
         ["U / E / A", "INSPECT / ART GALLERY / ALL PROJECTS"],
         ["C / T / M", "COLOR / RASTER / AUDIO"],
-        ["G", "CUSTOMIZE PORTFOLIO DATA"],
         ["SHIFT + ARROWS", "ROTATE THE 3D IMAGE (OR DRAG)"],
         ["+ - / R", "ZOOM / RESET THE VIEW"],
         ["B / /", "REPLAY INTRO / COMMAND LINE"],
@@ -2562,31 +2495,31 @@
       const m = drawModalChrome(`INSPECT // ${track.headerTitle}`, now, 11, 6.5, 62, 31);
       if (!m.ready) return;
       if (isMobileLayout) {
-        let r = m.row + 3.2;
+        let r = m.row + 3.4;
         track.details.forEach((line, i) => {
           if (!line.trim()) {
-            r += 1.0;
+            r += 0.9;
             return;
           }
-          const wrapped = wrapText(line, 58);
+          const wrapped = wrapText(line, 44);
           wrapped.forEach((wLine, wi) => {
             if (r < m.row + m.hRows - 4.2) {
-              drawText(wLine, m.col + 1.6, r, {
-                alpha: i < 3 ? 0.96 : 0.84,
+              drawText(wLine, m.col + 1.4, r, {
+                alpha: i < 3 ? 0.98 : 0.9,
                 bold: i < 1 && wi === 0,
-                size: 15.8,
+                size: 17.8,
               });
-              r += 1.45;
+              r += 1.55;
             }
           });
           r += 0.35;
         });
       } else {
         track.details.forEach((line, i) => {
-          drawText(line, m.col + 2.2, m.row + 3.3 + i * 1.65, {
-            alpha: i < 3 ? 0.96 : 0.84,
+          drawText(line, m.col + 2.2, m.row + 3.3 + i * 1.7, {
+            alpha: i < 3 ? 0.98 : 0.9,
             bold: i < 1,
-            size: 16.8,
+            size: 18.2,
           });
         });
       }
@@ -2683,43 +2616,43 @@
       if (isMobileLayout) {
         if (art.asciiRows) {
           art.asciiRows.forEach((line, i) => {
-            drawText(line, m.col + 2.2, m.row + 4.0 + i * 1.15, { alpha: 0.94, size: 13.6 });
+            drawText(line, m.col + 1.6, m.row + 3.6 + i * 1.15, { alpha: 0.96, size: 12.2 });
           });
         } else {
-          drawText("DECODING PHOSPHOR ARTWORK...", m.col + 6, m.row + 12, { alpha: 0.85, size: 16 });
+          drawText("DECODING PHOSPHOR ARTWORK...", m.col + 4, m.row + 12, { alpha: 0.9, size: 17 });
         }
 
-        const capLines = wrapText(art.caption, 58);
+        const capLines = wrapText(art.caption, 42);
         capLines.forEach((cl, ci) => {
-          drawText(cl, m.col + 1.6, m.row + 25.0 + ci * 1.5, { alpha: 0.84, size: 15.5 });
+          drawText(cl, m.col + 1.4, m.row + 23.6 + ci * 1.6, { alpha: 0.92, size: 17.5 });
         });
 
         const colorHov = hoveredId === "art-fullcolor";
-        drawInvertedBox(m.col + 1.6, m.row + 42.0, m.wCols - 3.2, 1.8, ["   VIEW FULL COLOR ↗"], {
+        drawInvertedBox(m.col + 1.4, m.row + 33.8, m.wCols - 2.8, 2.0, ["   VIEW FULL COLOR ↗"], {
           padCols: 0.8,
-          alpha: colorHov ? 1.0 : 0.92,
-          size: 17,
+          alpha: colorHov ? 1.0 : 0.94,
+          size: 18.5,
         });
-        registerHit("art-fullcolor", m.col + 1.6, m.row + 42.0, m.wCols - 3.2, 2.0, () => openColorLightbox(art));
+        registerHit("art-fullcolor", m.col + 1.4, m.row + 33.8, m.wCols - 2.8, 2.2, () => openColorLightbox(art));
 
-        const navRow = m.row + 46.2;
-        const halfCols = (m.wCols - 4.6) * 0.5;
-        drawInvertedBox(m.col + 1.6, navRow, halfCols, 1.7, ["  ◀ PREV ART"], {
+        const navRow = m.row + 38.4;
+        const halfCols = (m.wCols - 4.0) * 0.5;
+        drawInvertedBox(m.col + 1.4, navRow, halfCols, 1.9, ["  ◀ PREV ART"], {
           padCols: 0.6,
-          alpha: hoveredId === "art-prev" ? 1.0 : 0.84,
-          size: 16,
+          alpha: hoveredId === "art-prev" ? 1.0 : 0.88,
+          size: 17.5,
         });
-        registerHit("art-prev", m.col + 1.6, navRow, halfCols, 1.9, () => {
+        registerHit("art-prev", m.col + 1.4, navRow, halfCols, 2.1, () => {
           artIndex = (artIndex + ARTWORKS.length - 1) % ARTWORKS.length;
           playBlip(520);
         });
 
-        drawInvertedBox(m.col + 3.0 + halfCols, navRow, halfCols, 1.7, ["  NEXT ART ▶"], {
+        drawInvertedBox(m.col + 2.6 + halfCols, navRow, halfCols, 1.9, ["  NEXT ART ▶"], {
           padCols: 0.6,
-          alpha: hoveredId === "art-next" ? 1.0 : 0.84,
-          size: 16,
+          alpha: hoveredId === "art-next" ? 1.0 : 0.88,
+          size: 17.5,
         });
-        registerHit("art-next", m.col + 3.0 + halfCols, navRow, halfCols, 1.9, () => {
+        registerHit("art-next", m.col + 2.6 + halfCols, navRow, halfCols, 2.1, () => {
           artIndex = (artIndex + 1) % ARTWORKS.length;
           playBlip(560);
         });
@@ -2773,27 +2706,25 @@
         "CORE SKILLS:",
         "  [CODE]  JAVASCRIPT, NODE.JS, PYTHON, WEBGL, C#, MCP SERVERS",
         "  [ART]   CONCEPT ART, ENVIRONMENT LIGHTING, UI / SHADER CRAFT",
-        "",
-        "TIP: TAP 'CUSTOMIZE' ON THE DECK TO EDIT YOUR NAME & BUILD.",
       ];
       if (isMobileLayout) {
         let r = m.row + 3.4;
         lines.forEach((l, i) => {
           if (!l.trim()) {
-            r += 1.0;
+            r += 0.9;
             return;
           }
-          wrapText(l, 58).forEach((wl, wi) => {
+          wrapText(l, 44).forEach((wl, wi) => {
             if (r < m.row + m.hRows - 4.2) {
-              drawText(wl, m.col + 1.6, r, { alpha: i < 3 ? 0.96 : 0.84, bold: i < 1 && wi === 0, size: 15.8 });
-              r += 1.5;
+              drawText(wl, m.col + 1.4, r, { alpha: i < 3 ? 0.98 : 0.9, bold: i < 1 && wi === 0, size: 17.8 });
+              r += 1.55;
             }
           });
           r += 0.35;
         });
       } else {
         lines.forEach((l, i) => {
-          drawText(l, m.col + 2.2, m.row + 3.4 + i * 1.72, { alpha: i < 3 ? 0.96 : 0.82, bold: i < 1, size: 16.8 });
+          drawText(l, m.col + 2.2, m.row + 3.4 + i * 1.75, { alpha: i < 3 ? 0.98 : 0.9, bold: i < 1, size: 18.2 });
         });
       }
       return;
@@ -2910,43 +2841,43 @@
       );
 
       // Animated retro ASCII wave + bursting starfield
-      const w = isMobileLayout ? 36 : 56;
-      const h = isMobileLayout ? 22 : 15;
+      const w = isMobileLayout ? 30 : 56;
+      const h = isMobileLayout ? 18 : 15;
       const ramp = " .:-=+*#%@";
       for (let y = 0; y < h; y++) {
         let rowStr = "";
         for (let x = 0; x < w; x++) {
-          const dx = (x - w / 2) / (isMobileLayout ? 10 : 14);
-          const dy = (y - h / 2) / (isMobileLayout ? 8 : 6);
+          const dx = (x - w / 2) / (isMobileLayout ? 8 : 14);
+          const dy = (y - h / 2) / (isMobileLayout ? 6.5 : 6);
           const dist = Math.sqrt(dx * dx + dy * dy);
           const wave = Math.sin(dist * 5.2 - secretFrame * 0.45) * 0.5 + Math.cos(x * 0.25 + secretFrame * 0.25) * 0.5;
           const norm = Math.max(0, Math.min(1, (wave + 1) * 0.5));
           rowStr += ramp[Math.floor(norm * (ramp.length - 1))];
         }
-        drawText(rowStr, m.col + (isMobileLayout ? 2.4 : 3), m.row + 5.2 + y * 1.25, {
-          alpha: 0.94,
-          size: isMobileLayout ? 15.6 : 16.8,
+        drawText(rowStr, m.col + (isMobileLayout ? 2.2 : 3), m.row + 5.2 + y * 1.25, {
+          alpha: 0.96,
+          size: isMobileLayout ? 16.5 : 17.5,
         });
       }
 
       const pct = Math.max(0, Math.min(1, (secretFrame % 100) / 100));
-      const barLen = isMobileLayout ? 22 : 36;
+      const barLen = isMobileLayout ? 18 : 36;
       const bars = Math.max(0, Math.min(barLen, Math.floor(pct * barLen)));
-      const progRow = isMobileLayout ? m.row + 36.0 : m.row + 23.6;
-      drawText(`[${"=".repeat(bars)}${".".repeat(barLen - bars)}] ${secretPaused ? "PAUSED" : "PLAYING"}`, m.col + 1.8, progRow, {
-        alpha: 0.9,
-        size: isMobileLayout ? 15.6 : 16.6,
+      const progRow = isMobileLayout ? m.row + 30.0 : m.row + 23.6;
+      drawText(`[${"=".repeat(bars)}${".".repeat(barLen - bars)}] ${secretPaused ? "PAUSED" : "PLAYING"}`, m.col + 1.6, progRow, {
+        alpha: 0.94,
+        size: isMobileLayout ? 17.2 : 17.8,
       });
 
-      const ctrlRow = isMobileLayout ? m.row + 40.5 : m.row + 26.2;
-      drawInvertedRow(m.col + 1.8, ctrlRow, 16, secretPaused ? "  ▶ RESUME" : "  ❚❚ PAUSE");
-      registerHit("sec-pause", m.col + 1.8, ctrlRow, 16, isMobileLayout ? 2.0 : 1.3, () => {
+      const ctrlRow = isMobileLayout ? m.row + 34.5 : m.row + 26.2;
+      drawInvertedRow(m.col + 1.6, ctrlRow, 15, secretPaused ? "  ▶ RESUME" : "  ❚❚ PAUSE");
+      registerHit("sec-pause", m.col + 1.6, ctrlRow, 15, isMobileLayout ? 2.2 : 1.4, () => {
         secretPaused = !secretPaused;
         playBlip(500);
       });
 
-      drawText("  [ ↺ REPLAY ]", m.col + (isMobileLayout ? 20 : 21), ctrlRow, { alpha: 0.88, size: 17 });
-      registerHit("sec-replay", m.col + (isMobileLayout ? 20 : 21), ctrlRow, 16, isMobileLayout ? 2.0 : 1.3, () => {
+      drawText("  [ ↺ REPLAY ]", m.col + (isMobileLayout ? 18 : 21), ctrlRow, { alpha: 0.94, size: 17.8 });
+      registerHit("sec-replay", m.col + (isMobileLayout ? 18 : 21), ctrlRow, 15, isMobileLayout ? 2.2 : 1.4, () => {
         secretFrame = 0;
         secretPaused = false;
         playBlip(640);
@@ -3184,10 +3115,6 @@
       if (e.key === "Escape") closeColorLightbox();
       return;
     }
-    if (!customizeOverlay.classList.contains("hidden")) {
-      if (e.key === "Escape") closeCustomizeOverlay();
-      return;
-    }
 
     if (mode === "boot") {
       if (e.key === "Enter" || e.key === "Escape" || e.key === " ") {
@@ -3415,8 +3342,6 @@
       openModal("art");
     } else if (e.key.toLowerCase() === "a") {
       openModal("projects");
-    } else if (e.key.toLowerCase() === "g") {
-      openCustomizeOverlay();
     } else if (e.key.toLowerCase() === "c") {
       openModal("color");
     } else if (e.key.toLowerCase() === "t") {

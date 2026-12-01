@@ -106,11 +106,11 @@ window.CRTRenderer = class CRTRenderer {
 
         float bloom = (blur1 * 0.58 + blur2 * 0.42) * uGlow;
 
-        // Horizontal CRT scanlines
+        // Horizontal CRT scanlines (subtle enough to keep text razor-sharp and legible)
         float scan = 1.0;
         if (uScanlines > 0.5) {
           float linePhase = sin(uv.y * uResolution.y * 3.14159265 * 0.72);
-          scan = 0.76 + 0.24 * (linePhase * linePhase);
+          scan = 0.84 + 0.16 * (linePhase * linePhase);
         }
 
         // Subtle animated vertical refresh hum
