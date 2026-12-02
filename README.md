@@ -1,19 +1,13 @@
 # SAKI-BOMB.IO
 
-https://saki-bomb1.github.io/Saki-Bomb/
+Retro monochrome phosphor CRT terminal portfolio & link hub for **Masaki Isago**.
 
+Live site: [https://saki-bomb1.github.io/Saki-Bomb/](https://saki-bomb1.github.io/Saki-Bomb/)
 
-Retro monochrome phosphor CRT terminal portfolio featuring:
-- Custom WebGL CRT shader (phosphor gain, glyph glow, lens curvature, scanlines, 8 live phosphor colors)
-- 10-second Signal Genesis boot sequence with click-anywhere skip and 3-stage digital CRT transition
-- Live top comms bar with 11-band audio spectrum analyzer and rotating typewriter transmissions
-- Interactive 3D ASCII Saki-Bomb character model (plus Coding & Dark Fantasy tracks)
-- 100% mouse-driven Analog Terminal Deck with minimalist rotary knobs, mechanical switches, and deck push-buttons
-
-## Run Locally
-
-```bash
-node server.mjs
-```
-
-Then open `http://localhost:4175` in your browser.
+## Features
+- Custom WebGL CRT shader (phosphor gain, glyph glow, lens curvature, scanlines, 8 live phosphor presets)
+- Retro Signal Genesis boot sequence with CRT shutdown & power-on warm-up
+- Live comms bar with speech-synced stepped LED spectrum analyzer
+- Interactive 3D ASCII visualizers (desktop) and Analog FM Frequency Tuner (mobile)
+- Analog Terminal Deck with rotary knobs, mechanical switches, and direct channel links
+- CRT Art Gallery with optional full-color lightbox viewer
