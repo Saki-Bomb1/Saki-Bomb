@@ -302,6 +302,9 @@
   const CELL_H = 19.6;
   let isMobileLayout = false;
   let mobileDeckTab = "channels"; // "channels" | "deck"
+  let tunerNeedleTick = 0; // 0..24 discrete stepped radio tuner needle position
+  let tunerLastTick = 0;
+  const CHANNEL_FREQS = ["88.5 MHz", "93.7 MHz", "98.1 MHz", "102.5 MHz", "106.9 MHz"];
   let desktopDeckOpen = false;
   let desktopDeckStep = 0; // 0..6 discrete retro CRT tube power-on/off steps
   let desktopDeckLastTick = 0;
@@ -314,8 +317,8 @@
   ];
   let COLS = 84;
   let ROWS = 46;
-  let PAD_X = 34;
-  let PAD_Y = 24;
+  let PAD_X = 28;
+  let PAD_Y = 22;
   let BUF_W = Math.round(COLS * CELL_W + PAD_X * 2);
   let BUF_H = Math.round(ROWS * CELL_H + PAD_Y * 2);
 
@@ -325,24 +328,85 @@
   const bCtx = bufferCanvas.getContext("2d");
 
   function syncLayoutBuffer(availW, availH) {
-    const nextMobile = availW < 760 || (availH > availW * 1.12 && availW < 1024);
-    if (nextMobile === isMobileLayout) return;
-    isMobileLayout = nextMobile;
-    if (isMobileLayout) {
-      COLS = 36;
-      ROWS = 52;
-      PAD_X = 20;
-      PAD_Y = 20;
+    const safeW = Math.max(240, availW);
+    const safeH = Math.max(240, availH);
+    const viewAspect = safeW / safeH;
+    const nextMobile = safeW < 760 || viewAspect < 0.85;
+
+    let nextCols;
+    let nextRows;
+    let nextPadX;
+    let nextPadY;
+
+    if (nextMobile) {
+      nextPadX = 16;
+      nextPadY = 16;
+      if (viewAspect >= 0.54) {
+        // Wider phone, foldable, portrait tablet, or narrow side pane -> organically expand width
+        nextRows = 52;
+        const targetH = nextRows * CELL_H + nextPadY * 2;
+        const clampedAspect = Math.min(0.84, Math.max(0.54, viewAspect));
+        const targetW = targetH * clampedAspect;
+        nextCols = Math.max(36, Math.min(54, Math.round((targetW - nextPadX * 2) / CELL_W)));
+      } else {
+        // Tall smartphone (19.5:9 / 20:9) -> organically expand vertical rows
+        nextCols = 36;
+        const targetW = nextCols * CELL_W + nextPadX * 2;
+        const clampedAspect = Math.min(0.54, Math.max(0.42, viewAspect));
+        const targetH = targetW / clampedAspect;
+        nextRows = Math.max(52, Math.min(64, Math.round((targetH - nextPadY * 2) / CELL_H)));
+      }
     } else {
-      COLS = 84;
-      ROWS = 46;
-      PAD_X = 34;
-      PAD_Y = 24;
+      // Desktop / landscape -> organically adapt width across 4:3, 16:10, 16:9, and widescreen
+      nextRows = 46;
+      nextPadX = 28;
+      nextPadY = 22;
+      const targetH = nextRows * CELL_H + nextPadY * 2;
+      const clampedAspect = Math.min(1.92, Math.max(1.12, viewAspect));
+      const targetW = targetH * clampedAspect;
+      nextCols = Math.max(70, Math.min(116, Math.round((targetW - nextPadX * 2) / CELL_W)));
     }
+
+    if (
+      nextMobile === isMobileLayout &&
+      nextCols === COLS &&
+      nextRows === ROWS &&
+      nextPadX === PAD_X &&
+      nextPadY === PAD_Y
+    ) {
+      return;
+    }
+
+    isMobileLayout = nextMobile;
+    COLS = nextCols;
+    ROWS = nextRows;
+    PAD_X = nextPadX;
+    PAD_Y = nextPadY;
     BUF_W = Math.round(COLS * CELL_W + PAD_X * 2);
     BUF_H = Math.round(ROWS * CELL_H + PAD_Y * 2);
     bufferCanvas.width = BUF_W;
     bufferCanvas.height = BUF_H;
+  }
+
+  function getUiScale() {
+    if (isMobileLayout) {
+      return Math.max(1.0, Math.min(1.14, 1.0 + (COLS - 36) * 0.008));
+    }
+    return Math.max(0.94, Math.min(1.12, 0.94 + (COLS - 70) * 0.004));
+  }
+
+  function getHeaderMetrics() {
+    const usableCols = COLS - 2;
+    if (isMobileLayout) {
+      const specW = Math.round(Math.max(10.6, Math.min(14.6, usableCols * 0.31)) * 10) / 10;
+      const commCol = 1 + specW + 0.8;
+      const commW = Math.max(18, COLS - 1 - commCol);
+      return { row: 2.1, hRows: 5.8, specW, commCol, commW };
+    }
+    const specW = Math.round(Math.max(13.8, Math.min(19.0, usableCols * 0.185)) * 10) / 10;
+    const commCol = 1 + specW + 1.2;
+    const commW = Math.max(48, COLS - 1 - commCol);
+    return { row: 2.9, hRows: 4.6, specW, commCol, commW };
   }
 
   const screenCanvas = document.getElementById("screen");
@@ -808,18 +872,20 @@
   function drawBootScreen(now) {
     const elapsed = Math.max(0, now - bootStart);
     const progress = Math.max(0, Math.min(1, elapsed / BOOT_DURATION));
+    const scale = getUiScale();
 
     if (isMobileLayout) {
-      drawText("PHASE 01 / 36x52", 1, 0.9, { alpha: 0.82, size: 16.5 });
-      drawRightText("LIVE FIELD", 0.9, { alpha: 0.82, size: 16.5 });
-      drawCenteredText("S A K I - B O M B  /  SIGNAL GENESIS", 2.9, { alpha: 0.98, bold: true, size: 18.2 });
+      drawText(`PHASE 01 / ${COLS}x${ROWS}`, 1, 0.9, { alpha: 0.82, size: 16.5 * scale });
+      drawRightText("LIVE FIELD", 0.9, { alpha: 0.82, size: 16.5 * scale });
+      drawCenteredText("S A K I - B O M B  /  SIGNAL GENESIS", 2.9, { alpha: 0.98, bold: true, size: 18.2 * scale });
 
-      const meshCols = 34;
-      const meshSize = 19.0;
+      const meshCols = Math.min(48, Math.max(34, COLS - 2));
+      const meshRowsCount = Math.min(26, Math.max(20, Math.round(ROWS * 0.39)));
+      const meshSize = 19.0 * Math.min(1.06, scale);
       const bootRows = window.ASCII3D.renderMeshToGrid(
         "sakibomb",
         meshCols,
-        20,
+        meshRowsCount,
         0.14,
         0.7 + elapsed * 0.0014,
         0.0,
@@ -833,28 +899,30 @@
       bCtx.textBaseline = "top";
       const meshW = bCtx.measureText("M".repeat(meshCols)).width;
       const meshX = Math.round((BUF_W - meshW) * 0.5);
+      const meshStartRow = Math.round((ROWS - meshRowsCount) * 0.36);
       bootRows.forEach((line, i) => {
-        bCtx.fillText(line, meshX, cellY(8.5 + i));
+        bCtx.fillText(line, meshX, cellY(meshStartRow + i));
       });
       bCtx.restore();
 
-      const barCols = 22;
+      const barCols = Math.min(30, Math.max(22, Math.round(COLS * 0.62)));
       const filled = Math.max(0, Math.min(barCols, Math.floor(progress * barCols)));
       const pctStr = `${String(Math.floor(progress * 100)).padStart(3, " ")}%`;
       const bar = `[${"=".repeat(filled)}${".".repeat(barCols - filled)}] ${pctStr}`;
 
-      drawCenteredText("INITIATING COMMUNICATION...", 34.0, { alpha: 0.96, bold: true, size: 19.2 });
-      drawCenteredText("GENERATING PROJECT FILES...", 36.2, { alpha: 0.9, bold: true, size: 19.2 });
-      drawCenteredText(bar, 39.8, { alpha: 0.98, bold: true, size: 20.0 });
-      drawCenteredText("[ TAP ANYWHERE TO SKIP ]", 44.2, { alpha: 0.82, size: 18.5 });
+      const footerBase = ROWS - 17.5;
+      drawCenteredText("INITIATING COMMUNICATION...", footerBase, { alpha: 0.96, bold: true, size: 19.2 * scale });
+      drawCenteredText("GENERATING PROJECT FILES...", footerBase + 2.3, { alpha: 0.9, bold: true, size: 19.2 * scale });
+      drawCenteredText(bar, footerBase + 5.8, { alpha: 0.98, bold: true, size: 20.0 * scale });
+      drawCenteredText("[ TAP ANYWHERE TO SKIP ]", footerBase + 10.2, { alpha: 0.82, size: 18.5 * scale });
     } else {
-      drawText("PHASE 01 / 84x46", 1, 1, { alpha: 0.84, size: 18.5 });
-      drawCenteredText("S A K I - B O M B  /  SIGNAL GENESIS", 1, { alpha: 0.98, bold: true, size: 20.5 });
-      drawRightText("MONOCHROME / LIVE FIELD", 1, { alpha: 0.84, size: 18.5 });
+      drawText(`PHASE 01 / ${COLS}x${ROWS}`, 1, 1, { alpha: 0.84, size: 18.5 * scale });
+      drawCenteredText("S A K I - B O M B  /  SIGNAL GENESIS", 1, { alpha: 0.98, bold: true, size: 20.5 * scale });
+      drawRightText("MONOCHROME / LIVE FIELD", 1, { alpha: 0.84, size: 18.5 * scale });
 
       // Rotating 3D ASCII Saki-Bomb character dead-centered in pixel space
-      const meshCols = 58;
-      const meshSize = 18.6;
+      const meshCols = Math.min(68, Math.max(52, Math.round(COLS * 0.65)));
+      const meshSize = 18.6 * Math.min(1.06, scale);
       const bootRows = window.ASCII3D.renderMeshToGrid(
         "sakibomb",
         meshCols,
@@ -885,10 +953,10 @@
       drawCenteredText("INITIATING COMMUNICATION... GENERATING PROJECT FILES...", 36.2, {
         alpha: 0.96,
         bold: true,
-        size: 20.0,
+        size: 20.0 * scale,
       });
-      drawCenteredText(bar, 38.8, { alpha: 0.98, bold: true, size: 20.5 });
-      drawCenteredText("[ CLICK ANYWHERE TO SKIP SEQUENCE ]", 41.8, { alpha: 0.82, size: 18.8 });
+      drawCenteredText(bar, 38.8, { alpha: 0.98, bold: true, size: 20.5 * scale });
+      drawCenteredText("[ CLICK ANYWHERE TO SKIP SEQUENCE ]", 41.8, { alpha: 0.82, size: 18.8 * scale });
     }
 
     registerHit("boot-skip", 0, 0, COLS, ROWS, () => {
@@ -909,7 +977,7 @@
       ? `>> SIGNAL LOCKED // ${SITE_BRAND} <<`
       : `>> SIGNAL LOCKED // MOUNTING ${SITE_BRAND} <<`;
     const lockCol = Math.max(1, Math.floor((COLS - lockMsg.length) / 2));
-    const lockRow = isMobileLayout ? 25.0 : 21.5;
+    const lockRow = Math.round(ROWS * 0.47);
 
     if (t < 0.24) {
       // Phase 1: Horizontal CRT sync tear + digital packet dissolve (~0.72s)
@@ -1171,10 +1239,12 @@
     const isSpeaking = typeof commState === "object" ? Boolean(commState.isTyping) : Boolean(commState);
     const activeChar = (typeof commState === "object" && commState.activeChar ? commState.activeChar : "").toUpperCase();
 
+    const hm = getHeaderMetrics();
+    const scale = getUiScale();
     const col = 1;
-    const row = isMobileLayout ? 2.1 : 2.9;
-    const wCols = isMobileLayout ? 10.6 : 14.8;
-    const hRows = isMobileLayout ? 5.8 : 4.6;
+    const row = hm.row;
+    const wCols = hm.specW;
+    const hRows = hm.hRows;
     const x = cellX(col);
     const y = cellY(row) - 2;
     const w = wCols * CELL_W;
@@ -1189,7 +1259,7 @@
     drawText(isSpeaking ? "RX // VOICE" : "RX // IDLE ", col + 0.45, row + 0.14, {
       alpha: isSpeaking ? 0.98 : 0.78,
       bold: true,
-      size: isMobileLayout ? 14.5 : 15.6,
+      size: (isMobileLayout ? 14.5 : 15.6) * Math.min(1.08, scale),
     });
 
     // Subtle divider under mini header
@@ -1197,7 +1267,9 @@
     const barBottom = y + h - 8;
     const padInner = isMobileLayout ? 7 : 10;
     const innerW = w - padInner * 2;
-    const visibleBars = isMobileLayout ? 7 : SPECTRUM_BARS;
+    const visibleBars = isMobileLayout
+      ? Math.max(7, Math.min(11, Math.round(wCols * 0.68)))
+      : Math.max(9, Math.min(15, Math.round(wCols * 0.74)));
     const slotW = innerW / visibleBars;
     const barW = Math.max(6, slotW - 5);
     const segStep = 7;
@@ -1273,7 +1345,10 @@
 
     // Render strictly inside fixed discrete LED pixel slots (zero floating sub-pixel bars)
     for (let i = 0; i < visibleBars; i++) {
-      const sampleIdx = isMobileLayout ? Math.min(SPECTRUM_BARS - 1, Math.round((i / (visibleBars - 1)) * (SPECTRUM_BARS - 1))) : i;
+      const sampleIdx =
+        visibleBars === SPECTRUM_BARS
+          ? i
+          : Math.min(SPECTRUM_BARS - 1, Math.round((i / Math.max(1, visibleBars - 1)) * (SPECTRUM_BARS - 1)));
       const bx = x + padInner + i * slotW + (slotW - barW) * 0.5;
       const litSegs = spectrumLevels[sampleIdx];
       const peakSegIdx = spectrumPeaks[sampleIdx] - 1;
@@ -1333,9 +1408,17 @@
     typedLines[lastIdx] = (typedLines[lastIdx] || "") + cursor;
 
     const msgNum = `${String((commIndex % COMM_MESSAGES.length) + 1).padStart(2, "0")}/${String(COMM_MESSAGES.length).padStart(2, "0")}`;
+    const hm = getHeaderMetrics();
+    const scale = getUiScale();
 
     if (isMobileLayout) {
-      const mobileCols = 35;
+      const fontSize = Math.round(16.4 * Math.min(1.08, scale) * 10) / 10;
+      const padCols = 0.6;
+      bCtx.font = `700 ${fontSize}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+      const charW = Math.max(7.5, bCtx.measureText("M").width);
+      const innerPx = Math.max(220, (hm.commW - padCols * 2) * CELL_W);
+      const mobileCols = Math.max(30, Math.floor(innerPx / charW));
+
       const flatFull = fullText.replace(/\n/g, " ");
       const fullWrapped = wrapText(flatFull, mobileCols - 1).slice(0, 4);
       let rem = visibleChars;
@@ -1357,10 +1440,10 @@
       const headerLine = `${headerLeft}${" ".repeat(padSpaces)}${stateTag}`;
 
       const boxLines = [headerLine, "-".repeat(mobileCols), displayLines[0], displayLines[1], displayLines[2], displayLines[3]];
-      drawInvertedBox(12.2, 2.1, 22.8, 5.8, boxLines, { padCols: 0.6, size: 16.4, lineStep: 0.92 });
+      drawInvertedBox(hm.commCol, hm.row, hm.commW, hm.hRows, boxLines, { padCols, size: fontSize, lineStep: 0.92 });
 
       if (!activeModal) {
-        registerHit("comm-next", 12.2, 2.1, 22.8, 5.8, () => {
+        registerHit("comm-next", hm.commCol, hm.row, hm.commW, hm.hRows, () => {
           commIndex = (commIndex + 1) % COMM_MESSAGES.length;
           commStartTime = performance.now();
           commLastTypedCount = 0;
@@ -1368,22 +1451,38 @@
         });
       }
     } else {
+      const fontSize = Math.round(19.2 * Math.min(1.08, scale) * 10) / 10;
+      const padCols = 1.1;
+      bCtx.font = `700 ${fontSize}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+      const charW = Math.max(9.0, bCtx.measureText("M").width);
+      const innerPx = Math.max(520, (hm.commW - padCols * 2) * CELL_W);
+      const deskCols = Math.max(54, Math.floor(innerPx / charW));
+
+      const flatFull = fullText.replace(/\n/g, " ");
+      const fullWrapped = wrapText(flatFull, deskCols - 1).slice(0, 2);
+      let rem = visibleChars;
+      const displayLines = ["", ""];
+      let cursorLine = 0;
+      for (let li = 0; li < fullWrapped.length; li++) {
+        const seg = fullWrapped[li];
+        if (rem <= 0) break;
+        const take = Math.min(seg.length, rem);
+        displayLines[li] = seg.slice(0, take);
+        cursorLine = li;
+        rem -= seg.length + 1;
+      }
+      displayLines[cursorLine] = (displayLines[cursorLine] || "") + cursor;
+
       const stateTag = isTyping ? "● TRANSMITTING..." : "● LIVE  [CLICK NEXT]";
       const headerLeft = `INCOMING COMM // ${profile.name} [${msgNum}]`;
-      const padSpaces = Math.max(2, 62 - headerLeft.length - stateTag.length);
+      const padSpaces = Math.max(2, deskCols - headerLeft.length - stateTag.length);
       const headerLine = `${headerLeft}${" ".repeat(padSpaces)}${stateTag}`;
 
-      const boxLines = [
-        headerLine,
-        "-".repeat(62),
-        typedLines[0] || "",
-        typedLines[1] || "",
-      ];
-
-      drawInvertedBox(17, 2.9, 65, 4.6, boxLines, { padCols: 1.1, size: 19.2, lineStep: 1.05 });
+      const boxLines = [headerLine, "-".repeat(deskCols), displayLines[0], displayLines[1]];
+      drawInvertedBox(hm.commCol, hm.row, hm.commW, hm.hRows, boxLines, { padCols, size: fontSize, lineStep: 1.05 });
 
       if (!activeModal) {
-        registerHit("comm-next", 17, 2.9, 65, 4.6, () => {
+        registerHit("comm-next", hm.commCol, hm.row, hm.commW, hm.hRows, () => {
           commIndex = (commIndex + 1) % COMM_MESSAGES.length;
           commStartTime = performance.now();
           commLastTypedCount = 0;
@@ -1557,7 +1656,7 @@
   function drawAnalogDeck(now = performance.now(), dt = 0.016) {
     const deckX = cellX(1);
     const deckY = cellY(34.7);
-    const deckW = 81 * CELL_W;
+    const deckW = (COLS - 2) * CELL_W;
     const DECK_STEPS = 6;
     const DECK_STEP_MS = 52; // Chunky ~19 Hz discrete CRT tube power-on / collapse steps
     const deckH = 9.0 * CELL_H;
@@ -1672,9 +1771,9 @@
       bCtx.textBaseline = "top";
       bCtx.fillText(deckTitle, deckX + 20, deckY - 7);
 
-    // Vertical section dividers inside the deck
-    const div1X = cellX(46.0);
-    const div2X = cellX(63.4);
+    // Vertical section dividers inside the deck (proportional to fluid deckW)
+    const div1X = deckX + Math.round(deckW * 0.55);
+    const div2X = deckX + Math.round(deckW * 0.77);
     bCtx.strokeStyle = "rgba(255,255,255,0.32)";
     bCtx.lineWidth = 1.2;
     bCtx.beginPath();
@@ -1684,12 +1783,15 @@
     bCtx.lineTo(div2X, deckY + deckH - 12);
     bCtx.stroke();
 
-    // BAY 1: 4 Minimalist Rotary Knobs (Phosphor Gain, Glyph Glow, Lens Curve, Phosphor Clr)
+    // BAY 1: 4 Minimalist Rotary Knobs evenly distributed across Bay 1
+    const bay1W = div1X - deckX;
     const knobY = deckY + deckH * 0.51;
+    const knobR = Math.round(28 + Math.max(0, Math.min(5, (COLS - 76) * 0.12)));
     drawRotaryKnob({
       id: "knob-gain",
-      cx: cellX(6.8),
+      cx: deckX + bay1W * 0.125,
       cy: knobY,
+      radius: knobR,
       label: "PHOSPHOR GAIN",
       valueText: `${crtConfig.gain}%`,
       value: crtConfig.gain,
@@ -1709,8 +1811,9 @@
 
     drawRotaryKnob({
       id: "knob-glow",
-      cx: cellX(17.9),
+      cx: deckX + bay1W * 0.375,
       cy: knobY,
+      radius: knobR,
       label: "GLYPH GLOW",
       valueText: `${crtConfig.glow}%`,
       value: crtConfig.glow,
@@ -1730,8 +1833,9 @@
 
     drawRotaryKnob({
       id: "knob-curve",
-      cx: cellX(29.0),
+      cx: deckX + bay1W * 0.625,
       cy: knobY,
+      radius: knobR,
       label: "LENS CURVE",
       valueText: `${crtConfig.curvature}%`,
       value: crtConfig.curvature,
@@ -1751,8 +1855,9 @@
 
     drawRotaryKnob({
       id: "knob-color",
-      cx: cellX(40.1),
+      cx: deckX + bay1W * 0.875,
       cy: knobY,
+      radius: knobR,
       label: "PHOSPHOR CLR",
       valueText: currentPhosphor().name,
       value: crtConfig.phosphorIndex,
@@ -1783,7 +1888,10 @@
     const swStartY = deckY + 26;
     const swGap = 8;
 
-    drawText("SWITCHES", 47.0, 35.15, { alpha: 0.62, bold: true, size: 13.4 });
+    bCtx.font = `700 13.8px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = "rgba(255,255,255,0.68)";
+    bCtx.textBaseline = "top";
+    bCtx.fillText("SWITCHES", swX, deckY + 9);
 
     drawRetroSwitch("sw-scan", swX, swStartY, swW, swH, "SCANLINES", crtConfig.scanlines, () => {
       crtConfig.scanlines = !crtConfig.scanlines;
@@ -1827,7 +1935,10 @@
     const btnH = 40;
     const padStartY = deckY + 28;
 
-    drawText("DECK CONTROLS", 64.4, 35.15, { alpha: 0.62, bold: true, size: 13.4 });
+    bCtx.font = `700 13.8px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = "rgba(255,255,255,0.68)";
+    bCtx.textBaseline = "top";
+    bCtx.fillText("DECK CONTROLS", padX, deckY + 9);
 
     drawTactileButton("deck-prev", padX, padStartY, btnW, btnH, "◀ PREV", {
       onClick: () => selectMenu((activeTrack + 4) % 5, false),
@@ -1887,24 +1998,27 @@
     );
   }
 
-  // Compact Mobile Portrait Analog CRT Deck (36x52 grid: 2x2 Knobs + 2x2 Switches + Footer Bar)
-  function drawMobileAnalogDeck() {
+  // Spacious Mobile Portrait Analog CRT Deck (2x2 Knobs + 2x2 Switches + 3-Button Dial + Standalone Reboot)
+  function drawMobileAnalogDeck(startRow = 18.7, endRow = ROWS - 2.2) {
+    const usableCols = COLS - 2;
+    const scale = getUiScale();
     const deckX = cellX(1);
-    const deckY = cellY(30.2);
-    const deckW = 34 * CELL_W;
-    const deckH = 19.6 * CELL_H;
+    const deckY = cellY(startRow);
+    const deckW = usableCols * CELL_W;
+    const deckH = Math.max(540, (endRow - startRow) * CELL_H);
 
     // Outer double hardware bezel
-    bCtx.fillStyle = "rgba(0,0,0,0.88)";
+    bCtx.fillStyle = "rgba(0,0,0,0.9)";
     bCtx.fillRect(deckX, deckY, deckW, deckH);
     bCtx.strokeStyle = "rgba(255,255,255,0.84)";
     bCtx.lineWidth = 1.6;
     bCtx.strokeRect(deckX, deckY, deckW, deckH);
 
-    bCtx.strokeStyle = "rgba(255,255,255,0.24)";
+    bCtx.strokeStyle = "rgba(255,255,255,0.22)";
     bCtx.lineWidth = 1;
     bCtx.strokeRect(deckX + 4, deckY + 4, deckW - 8, deckH - 8);
 
+    // Top-left embossed deck title
     const deckTitle = " ANALOG CRT DECK // DRAG OR TAP ";
     const titleW = deckTitle.length * 8.6;
     bCtx.fillStyle = "#000000";
@@ -1914,17 +2028,46 @@
     bCtx.textBaseline = "top";
     bCtx.fillText(deckTitle, deckX + 16, deckY - 8);
 
-    // 2x2 Rotary Knobs cleanly spaced inside 384px height
+    // Top-right subtle DEFAULTS reset latch (keeps bottom REBOOT 100% standalone)
+    const defW = 98;
+    const defH = 24;
+    const defX = deckX + deckW - defW - 14;
+    const defY = deckY - 12;
+    bCtx.fillStyle = "#000000";
+    bCtx.fillRect(defX - 5, defY - 2, defW + 10, defH + 4);
+    drawTactileButton("deck-default", defX, defY, defW, defH, "DEFAULTS", {
+      fontSize: 13.6,
+      onClick: () => {
+        const prevAudio = crtConfig.audio;
+        crtConfig = { ...DEFAULT_CRT };
+        if (prevAudio) setAmbientAudio(false);
+        syncCssPhosphor();
+        rotX = 0.12;
+        rotY = 0.98;
+        zoom = 1.15;
+        setStatus("ALL ANALOG DIALS & SWITCHES RESET.");
+        playBlip(520);
+      },
+    });
+
+    // Proportional vertical zones across deckH so controls breathe comfortably on every phone height
+    const knobZoneEnd = deckY + Math.round(deckH * 0.455);
+    const swZoneEnd = deckY + Math.round(deckH * 0.675);
+    const dialZoneEnd = deckY + Math.round(deckH * 0.845);
+
+    // ZONE 1: 2x2 Rotary Knobs with generous vertical & horizontal spacing
     const colLeftX = deckX + deckW * 0.27;
     const colRightX = deckX + deckW * 0.73;
-    const knobRow1Y = deckY + 64;
-    const knobRow2Y = deckY + 168;
+    const knobZoneH = knobZoneEnd - deckY;
+    const knobR = Math.max(24, Math.min(30, Math.round(knobZoneH * 0.095)));
+    const knobRow1Y = deckY + Math.round(knobZoneH * 0.30);
+    const knobRow2Y = deckY + Math.round(knobZoneH * 0.73);
 
     drawRotaryKnob({
       id: "knob-gain",
       cx: colLeftX,
       cy: knobRow1Y,
-      radius: 23,
+      radius: knobR,
       label: "PHOSPHOR GAIN",
       valueText: `${crtConfig.gain}%`,
       value: crtConfig.gain,
@@ -1945,7 +2088,7 @@
       id: "knob-glow",
       cx: colRightX,
       cy: knobRow1Y,
-      radius: 23,
+      radius: knobR,
       label: "GLYPH GLOW",
       valueText: `${crtConfig.glow}%`,
       value: crtConfig.glow,
@@ -1966,7 +2109,7 @@
       id: "knob-curve",
       cx: colLeftX,
       cy: knobRow2Y,
-      radius: 23,
+      radius: knobR,
       label: "LENS CURVE",
       valueText: `${crtConfig.curvature}%`,
       value: crtConfig.curvature,
@@ -1987,7 +2130,7 @@
       id: "knob-color",
       cx: colRightX,
       cy: knobRow2Y,
-      radius: 23,
+      radius: knobR,
       label: "PHOSPHOR CLR",
       valueText: currentPhosphor().name,
       value: crtConfig.phosphorIndex,
@@ -2011,22 +2154,23 @@
       },
     });
 
-    // Horizontal divider above switches
-    const div1Y = deckY + 224;
-    bCtx.strokeStyle = "rgba(255,255,255,0.32)";
-    bCtx.lineWidth = 1.2;
+    // Divider 1
+    const pad = 16;
+    bCtx.strokeStyle = "rgba(255,255,255,0.28)";
+    bCtx.lineWidth = 1.1;
     bCtx.beginPath();
-    bCtx.moveTo(deckX + 12, div1Y);
-    bCtx.lineTo(deckX + deckW - 12, div1Y);
+    bCtx.moveTo(deckX + pad, knobZoneEnd);
+    bCtx.lineTo(deckX + deckW - pad, knobZoneEnd);
     bCtx.stroke();
 
-    // 2x2 Mechanical Toggle Switches
-    const pad = 12;
-    const swGapX = 10;
-    const swGapY = 8;
+    // ZONE 2: 2x2 Mechanical Toggle Switches cleanly centered in their band
+    const swZoneH = swZoneEnd - knobZoneEnd;
+    const swGapX = 14;
+    const swGapY = 12;
+    const swH = Math.max(38, Math.min(46, Math.floor((swZoneH - swGapY - 26) * 0.5)));
+    const swTotalH = swH * 2 + swGapY;
+    const swStartY = knobZoneEnd + Math.round((swZoneH - swTotalH) * 0.5);
     const swW = (deckW - pad * 2 - swGapX) * 0.5;
-    const swH = 38;
-    const swStartY = div1Y + 12;
 
     drawRetroSwitch("sw-scan", deckX + pad, swStartY, swW, swH, "SCANLINES", crtConfig.scanlines, () => {
       crtConfig.scanlines = !crtConfig.scanlines;
@@ -2058,111 +2202,240 @@
       playBlip(680);
     });
 
-    // Horizontal divider above footer buttons
-    const div2Y = swStartY + swH * 2 + swGapY + 10;
-    bCtx.strokeStyle = "rgba(255,255,255,0.32)";
+    // Divider 2
+    bCtx.strokeStyle = "rgba(255,255,255,0.28)";
     bCtx.beginPath();
-    bCtx.moveTo(deckX + 12, div2Y);
-    bCtx.lineTo(deckX + deckW - 12, div2Y);
+    bCtx.moveTo(deckX + pad, swZoneEnd);
+    bCtx.lineTo(deckX + deckW - pad, swZoneEnd);
     bCtx.stroke();
 
-    // 3-Button Deck Footer Pad
-    const btnY = div2Y + 10;
-    const btnGap = 10;
-    const btnW = (deckW - pad * 2 - btnGap * 2) / 3;
-    const btnH = 40;
-    drawTactileButton("deck-reboot", deckX + pad, btnY, btnW, btnH, "REBOOT", {
-      fontSize: 15.8,
+    // ZONE 3: Retro 3-Button Channel Dial Rocker ([ ◀ ] [ ENTER ↵ ] [ ▶ ]) in recessed hardware housing
+    const dialZoneH = dialZoneEnd - swZoneEnd;
+    const housingPad = 8;
+    const dialBtnH = Math.max(42, Math.min(52, dialZoneH - 34));
+    const housingH = dialBtnH + housingPad * 2;
+    const housingY = swZoneEnd + Math.round((dialZoneH - housingH) * 0.5) + 4;
+    const housingX = deckX + pad;
+    const housingW = deckW - pad * 2;
+
+    // Subtle recessed dial bay bezel + embossed mini stamp
+    bCtx.save();
+    bCtx.fillStyle = "rgba(255,255,255,0.03)";
+    bCtx.fillRect(housingX, housingY, housingW, housingH);
+    bCtx.strokeStyle = "rgba(255,255,255,0.42)";
+    bCtx.lineWidth = 1.1;
+    bCtx.strokeRect(housingX, housingY, housingW, housingH);
+
+    const dialLabel = " CHANNEL DIAL ";
+    const dialLabelW = dialLabel.length * 7.8;
+    bCtx.fillStyle = "#000000";
+    bCtx.fillRect(housingX + 12, housingY - 7, dialLabelW, 14);
+    bCtx.font = `700 12.6px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = "rgba(255,255,255,0.72)";
+    bCtx.textBaseline = "top";
+    bCtx.fillText(dialLabel, housingX + 14, housingY - 6);
+    bCtx.restore();
+
+    const dialInnerX = housingX + housingPad;
+    const dialInnerY = housingY + housingPad;
+    const dialInnerW = housingW - housingPad * 2;
+    const dialGap = 10;
+    const sideBtnW = Math.round((dialInnerW - dialGap * 2) * 0.28);
+    const midBtnW = dialInnerW - sideBtnW * 2 - dialGap * 2;
+
+    drawTactileButton("dial-left", dialInnerX, dialInnerY, sideBtnW, dialBtnH, "◀", {
+      fontSize: 20 * scale,
+      onClick: () => selectMenu((activeTrack + 4) % 5, false),
+    });
+    drawTactileButton("dial-enter", dialInnerX + sideBtnW + dialGap, dialInnerY, midBtnW, dialBtnH, "ENTER ↵", {
+      inverted: true,
+      fontSize: 17.2 * scale,
+      onClick: () => selectMenu(activeTrack, true),
+    });
+    drawTactileButton("dial-right", dialInnerX + sideBtnW + midBtnW + dialGap * 2, dialInnerY, sideBtnW, dialBtnH, "▶", {
+      fontSize: 20 * scale,
+      onClick: () => selectMenu((activeTrack + 1) % 5, false),
+    });
+
+    // Divider 3
+    bCtx.strokeStyle = "rgba(255,255,255,0.28)";
+    bCtx.beginPath();
+    bCtx.moveTo(deckX + pad, dialZoneEnd);
+    bCtx.lineTo(deckX + deckW - pad, dialZoneEnd);
+    bCtx.stroke();
+
+    // ZONE 4: Standalone Bottom REBOOT Button
+    const rebootZoneH = deckY + deckH - dialZoneEnd;
+    const rebootH = Math.max(42, Math.min(50, rebootZoneH - 28));
+    const rebootW = Math.min(deckW - pad * 2, Math.round(deckW * 0.72));
+    const rebootX = Math.round(deckX + (deckW - rebootW) * 0.5);
+    const rebootY = dialZoneEnd + Math.round((rebootZoneH - rebootH) * 0.5);
+
+    drawTactileButton("deck-reboot", rebootX, rebootY, rebootW, rebootH, "⏻  REBOOT", {
+      fontSize: 17.0 * scale,
       onClick: () => triggerShutdown(),
-    });
-    drawTactileButton("deck-signal", deckX + pad + btnW + btnGap, btnY, btnW, btnH, "SIGNAL", {
-      fontSize: 15.8,
-      onClick: () => openModal("secret"),
-    });
-    drawTactileButton("deck-default", deckX + pad + (btnW + btnGap) * 2, btnY, btnW, btnH, "DEFAULTS", {
-      fontSize: 15.8,
-      onClick: () => {
-        const prevAudio = crtConfig.audio;
-        crtConfig = { ...DEFAULT_CRT };
-        if (prevAudio) setAmbientAudio(false);
-        syncCssPhosphor();
-        rotX = 0.12;
-        rotY = 0.98;
-        zoom = 1.15;
-        setStatus("ALL ANALOG DIALS & SWITCHES RESET.");
-        playBlip(520);
-      },
     });
   }
 
-  // Portrait Pocket-CRT Mobile Terminal Layout (36 x 52 grid — big, crisp, thumb-friendly text & boxes)
+  // Compact Mobile Retro Analog Frequency Tuner Strip (replaces tall 3D visualizer on phones)
+  function drawMobileTunerStrip(now, track, scale) {
+    const usableCols = COLS - 2;
+    const x = cellX(1);
+    const y = cellY(8.7);
+    const w = usableCols * CELL_W;
+    const h = Math.round(5.7 * CELL_H);
+
+    // Step the tuning needle on a crisp retro hardware clock (~24 Hz discrete ticks)
+    const targetTick = activeTrack * 6; // 0, 6, 12, 18, 24
+    if (tunerNeedleTick !== targetTick && now - tunerLastTick >= 40) {
+      tunerLastTick = now;
+      const diff = targetTick - tunerNeedleTick;
+      tunerNeedleTick += Math.abs(diff) >= 2 ? Math.sign(diff) * 2 : Math.sign(diff);
+    }
+    const isLocked = tunerNeedleTick === targetTick;
+
+    // Borderless floating retro radio dial directly on the CRT glass
+    bCtx.save();
+
+    // Top readout row: Active Channel Title (left) & Frequency MHz (right)
+    const freqStr = CHANNEL_FREQS[activeTrack] || "88.5 MHz";
+    const stationTitle = scrambleText(`CH-0${activeTrack + 1} // ${track.headerTitle}`, now);
+    bCtx.font = `700 ${Math.round(17.5 * scale * 10) / 10}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = "rgba(255,255,255,0.98)";
+    bCtx.textAlign = "left";
+    bCtx.textBaseline = "top";
+    bCtx.fillText(stationTitle, x + 2, y + 6);
+
+    bCtx.textAlign = "right";
+    bCtx.fillStyle = isLocked ? "rgba(255,255,255,0.98)" : "rgba(255,255,255,0.68)";
+    bCtx.fillText(isLocked ? freqStr : "TUNING...", x + w - 2, y + 6);
+
+    // Middle: Stepped Analog Radio Frequency Scale (25 ticks, 5 tappable station stops)
+    const dialPad = 14;
+    const dialLeft = x + dialPad;
+    const dialW = w - dialPad * 2;
+    const dialY = y + 52;
+    const totalTicks = 24;
+
+    // Horizontal scale rail
+    bCtx.strokeStyle = "rgba(255,255,255,0.34)";
+    bCtx.lineWidth = 1.2;
+    bCtx.beginPath();
+    bCtx.moveTo(dialLeft, dialY);
+    bCtx.lineTo(dialLeft + dialW, dialY);
+    bCtx.stroke();
+
+    // Scale tick marks + 01..05 station numbers
+    bCtx.font = `700 ${Math.round(13.2 * scale * 10) / 10}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.textAlign = "center";
+    bCtx.textBaseline = "top";
+    for (let i = 0; i <= totalTicks; i++) {
+      const tx = dialLeft + (i / totalTicks) * dialW;
+      const isStation = i % 6 === 0;
+      const stIdx = i / 6;
+      const isActiveStation = isStation && stIdx === activeTrack;
+      const tickTop = isStation ? dialY - 12 : i % 3 === 0 ? dialY - 7 : dialY - 4;
+      const tickBot = isStation ? dialY + 4 : dialY + 2;
+
+      bCtx.strokeStyle = isActiveStation
+        ? "rgba(255,255,255,1.0)"
+        : isStation
+          ? "rgba(255,255,255,0.72)"
+          : "rgba(255,255,255,0.28)";
+      bCtx.lineWidth = isActiveStation ? 2.0 : isStation ? 1.4 : 1.0;
+      bCtx.beginPath();
+      bCtx.moveTo(tx, tickTop);
+      bCtx.lineTo(tx, tickBot);
+      bCtx.stroke();
+
+      if (isStation) {
+        bCtx.fillStyle = isActiveStation ? "rgba(255,255,255,1.0)" : "rgba(255,255,255,0.52)";
+        bCtx.fillText(`0${stIdx + 1}`, tx, dialY + 6);
+      }
+    }
+
+    // Glowing stepped phosphor tuning needle + top caret
+    const needleX = dialLeft + (tunerNeedleTick / totalTicks) * dialW;
+    bCtx.fillStyle = "rgba(255,255,255,0.25)";
+    bCtx.fillRect(needleX - 5, dialY - 17, 10, 24);
+    bCtx.fillStyle = "rgba(255,255,255,1.0)";
+    bCtx.fillRect(needleX - 1.5, dialY - 17, 3, 24);
+    bCtx.beginPath();
+    bCtx.moveTo(needleX, dialY - 13);
+    bCtx.lineTo(needleX - 5, dialY - 20);
+    bCtx.lineTo(needleX + 5, dialY - 20);
+    bCtx.closePath();
+    bCtx.fill();
+
+    // Bottom strip: concise subtitle (left) + discrete 5-bar signal strength LEDs (right)
+    const botY = y + h - 22;
+    const maxSubChars = Math.max(28, Math.round(usableCols * 1.08));
+    bCtx.font = `500 ${Math.round(14.6 * scale * 10) / 10}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.textAlign = "left";
+    bCtx.textBaseline = "top";
+    bCtx.fillStyle = "rgba(255,255,255,0.78)";
+    bCtx.fillText(truncateClean(scrambleText(track.subtitle, now), maxSubChars), x + 2, botY);
+
+    // Signal strength indicator (5 discrete bars on right)
+    const sigBars = isLocked ? 5 : 3 + (Math.floor(now / 60) % 2);
+    const barBaseX = x + w - 2;
+    for (let b = 0; b < 5; b++) {
+      const bx = barBaseX - (5 - b) * 7;
+      const bh = 4 + b * 2;
+      bCtx.fillStyle = b < sigBars ? "rgba(255,255,255,0.94)" : "rgba(255,255,255,0.18)";
+      bCtx.fillRect(bx, botY + 13 - bh, 4.5, bh);
+    }
+    bCtx.textAlign = "right";
+    bCtx.font = `700 ${Math.round(13.2 * scale * 10) / 10}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = "rgba(255,255,255,0.72)";
+    bCtx.fillText("SIG", barBaseX - 40, botY + 1);
+
+    bCtx.restore();
+
+    // Register 5 tappable station segments along the radio dial
+    if (!activeModal) {
+      const segW = w / 5;
+      for (let s = 0; s < 5; s++) {
+        registerPixelHit(`tuner-ch-${s}`, x + s * segW, y, segW, h, () => {
+          selectMenu(s, false);
+        });
+      }
+    }
+  }
+
+  // Portrait Pocket-CRT Mobile Terminal Layout (compact retro tuner + big spacious Linktree boxes)
   function drawMobileMainTerminal(now, dt) {
     const tracks = getTracks();
     const track = tracks[activeTrack];
-
-    if (crtConfig.yRotation && !isDragging3D && !activeModal) {
-      rotY += dt * 0.62;
-    }
+    const scale = getUiScale();
+    const usableCols = COLS - 2;
 
     // 1. Top Status Bar
-    const shortName = String(profile.name || "SAKI-BOMB").slice(0, 22);
-    drawText(`↗${shortName}`, 1, 0.4, { alpha: 0.96, bold: true, size: 18.2 });
-    drawRightText(`${SITE_BRAND} ↗`, 0.4, { alpha: 0.94, bold: true, size: 18.2 });
+    const shortName = String(profile.name || "SAKI-BOMB").slice(0, 26);
+    drawText(`↗${shortName}`, 1, 0.4, { alpha: 0.96, bold: true, size: 18.2 * scale });
+    drawRightText(`${SITE_BRAND} ↗`, 0.4, { alpha: 0.94, bold: true, size: 18.2 * scale });
 
     // 2. Stepped LED Audio Spectrum + Live Typing Comms Box
     const commState = drawCommMessageBox(now);
     drawAudioSpectrum(now, dt, commState);
 
-    // 3. Center Interactive 3D ASCII Stage (rows 8.6..26.0)
-    const stageHeader = scrambleText(`TRACK: ${track.headerTitle}`, now).slice(0, 44);
-    const dotsCount = Math.max(2, 46 - stageHeader.length);
-    drawText(`${stageHeader}${".".repeat(dotsCount)}`, 1, 8.6, { alpha: 0.98, bold: true, size: 19.5 });
-    drawText(truncateClean(scrambleText(track.subtitle, now), 54), 1, 10.0, { alpha: 0.86, size: 16.8 });
-    drawText(truncateClean(track.sceneTag, 54), 1, 11.2, { alpha: 0.92, size: 16.6 });
-
-    const mobMeshCols = 36;
-    const mobMeshSize = 18.8;
-    const meshRows = window.ASCII3D.renderMeshToGrid(
-      track.mesh,
-      mobMeshCols,
-      11,
-      rotX,
-      rotY,
-      0.04,
-      zoom,
-      crtConfig.rasterMode,
-      now / 1000
-    );
-    bCtx.save();
-    bCtx.font = `500 ${mobMeshSize}px "Share Tech Mono", "IBM Plex Mono", monospace`;
-    bCtx.fillStyle = "rgba(255,255,255,0.96)";
-    bCtx.textBaseline = "top";
-    const mobMeshW = bCtx.measureText("M".repeat(mobMeshCols)).width;
-    const mobMeshX = Math.round((BUF_W - mobMeshW) * 0.5);
-    meshRows.forEach((line, i) => {
-      bCtx.fillText(line, mobMeshX, cellY(12.5 + i));
-    });
-    bCtx.restore();
-
-    if (!activeModal) {
-      registerHit("stage-3d", 1, 12.2, 34, 11.6, () => {});
-    }
+    // 3. Compact Retro Analog Frequency Tuner Strip (rows 8.7..14.4 — frees up ~10+ rows for Linktree boxes!)
+    drawMobileTunerStrip(now, track, scale);
 
     const ctrlX = cellX(1);
-    const ctrlTotalW = 34 * CELL_W;
-
-    drawText(truncateClean(scrambleText(track.footerLine1, now), 54), 1, 24.0, { alpha: 0.9, size: 16.2 });
-    drawText(truncateClean(scrambleText(track.footerLine2, now), 54), 1, 25.25, { alpha: 0.78, size: 16.0 });
+    const ctrlTotalW = usableCols * CELL_W;
+    const maxLineChars = Math.max(52, Math.round(usableCols * 1.55));
 
     // 4. Pocket Hardware Bay Mode Switcher ([ 01 // CHANNELS ] | [ 02 // ANALOG DECK ])
-    const tabY = cellY(26.9);
+    const tabRow = 15.3;
+    const tabY = cellY(tabRow);
     const tabGap = 10;
     const tabW = (ctrlTotalW - tabGap) * 0.5;
-    const tabH = 44;
+    const tabH = 46;
     drawTactileButton("mob-tab-channels", ctrlX, tabY, tabW, tabH, "01 // CHANNELS", {
       inverted: mobileDeckTab === "channels",
       active: mobileDeckTab === "channels",
-      fontSize: 16.8,
+      fontSize: 17.2 * scale,
       onClick: () => {
         mobileDeckTab = "channels";
         setStatus("CHANNELS BAY ACTIVE.");
@@ -2172,7 +2445,7 @@
     drawTactileButton("mob-tab-deck", ctrlX + tabW + tabGap, tabY, tabW, tabH, "02 // ANALOG DECK", {
       inverted: mobileDeckTab === "deck",
       active: mobileDeckTab === "deck",
-      fontSize: 16.8,
+      fontSize: 17.2 * scale,
       onClick: () => {
         mobileDeckTab = "deck";
         setStatus("ANALOG CRT DECK ACTIVE.");
@@ -2180,17 +2453,21 @@
       },
     });
 
-    // 5. Active Lower Bay (rows 30.0..49.8)
+    // 5. Spacious Lower Bay (organically fills the huge freed-up space down to status footer!)
+    const bayStartRow = tabRow + 3.2;
+    const statusRow = ROWS - 1.5;
     if (mobileDeckTab === "deck") {
-      drawMobileAnalogDeck();
+      drawMobileAnalogDeck(bayStartRow + 0.2, statusRow - 0.8);
     } else {
-      // Channels Bay: 5 Clean, Big Retro Linktree Boxes
-      drawText("CHANNEL SELECTOR // TAP TO ROUTE", 1, 30.0, { alpha: 0.88, bold: true, size: 16.6 });
+      // Channels Bay: 5 Big, Comfortable Retro Linktree Boxes right in the thumb zone
+      drawText("CHANNEL SELECTOR // TAP TO ROUTE", 1, bayStartRow, { alpha: 0.88, bold: true, size: 17.0 * scale });
 
       const linkBoxes = getChannelLinkBoxes(tracks);
-      const boxStartY = cellY(31.4);
-      const boxH = 64;
-      const boxGap = 10;
+      const boxStartY = cellY(bayStartRow + 1.5);
+      const availBayPx = Math.max(380, cellY(statusRow - 0.6) - boxStartY);
+      const boxGap = Math.max(12, Math.min(22, Math.round(availBayPx * 0.036)));
+      const boxH = Math.max(72, Math.min(102, Math.floor((availBayPx - boxGap * 4) / 5)));
+
       linkBoxes.forEach((item, idx) => {
         drawChannelLinkBox({
           id: `menu-${idx}`,
@@ -2209,7 +2486,7 @@
     }
 
     // 6. Micro Status Line
-    drawText(truncateClean(`↳ ${statusLine}`, 54), 1, 50.5, { alpha: 0.86, size: 16.2 });
+    drawText(truncateClean(`↳ ${statusLine}`, maxLineChars), 1, statusRow, { alpha: 0.86, size: 16.4 * scale });
   }
 
   // Tactile Retro Linktree Channel Box (used for the 5 clean link boxes on Desktop & Mobile)
@@ -2241,8 +2518,9 @@
       bCtx.strokeRect(bx, by, w, h);
     }
 
+    const scale = getUiScale();
     // Subtle vertical divider separating the [01] index cell from the link title
-    const idxW = isMobileLayout ? 46 : 48;
+    const idxW = Math.round(48 * scale);
     bCtx.strokeStyle = fillSolid ? "rgba(0,0,0,0.32)" : `rgba(255,255,255,${isHov ? 0.55 : 0.34})`;
     bCtx.lineWidth = 1.2;
     bCtx.beginPath();
@@ -2251,29 +2529,29 @@
     bCtx.stroke();
 
     // Index number [01..05]
-    bCtx.font = `700 ${isMobileLayout ? 19.5 : 19.5}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.font = `700 ${Math.round(19.5 * scale * 10) / 10}px "Share Tech Mono", "IBM Plex Mono", monospace`;
     bCtx.fillStyle = fillSolid ? "#000000" : `rgba(255,255,255,${isHov ? 1.0 : 0.9})`;
     bCtx.textAlign = "center";
     bCtx.textBaseline = "middle";
     bCtx.fillText(num, bx + idxW * 0.5, by + h * 0.5 + 0.5);
 
     // Primary Link Title
-    const textX = bx + idxW + 14;
+    const textX = bx + idxW + Math.round(14 * scale);
     bCtx.textAlign = "left";
     bCtx.textBaseline = "top";
-    bCtx.font = `700 ${isMobileLayout ? 20.5 : 20.2}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.font = `700 ${Math.round(20.2 * scale * 10) / 10}px "Share Tech Mono", "IBM Plex Mono", monospace`;
     bCtx.fillStyle = fillSolid ? "#000000" : `rgba(255,255,255,${isHov ? 1.0 : 0.98})`;
     bCtx.fillText(title, textX, by + Math.round(h * 0.16));
 
     // Secondary Link Subtitle
-    bCtx.font = `500 ${isMobileLayout ? 15.2 : 15.2}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.font = `500 ${Math.round(15.2 * scale * 10) / 10}px "Share Tech Mono", "IBM Plex Mono", monospace`;
     bCtx.fillStyle = fillSolid ? "rgba(0,0,0,0.82)" : `rgba(255,255,255,${isHov ? 0.92 : 0.78})`;
     bCtx.fillText(subtitle, textX, by + Math.round(h * 0.58));
 
     // Right-aligned routing tag (OPEN ↗ / VIEW ▶)
     bCtx.textAlign = "right";
     bCtx.textBaseline = "middle";
-    bCtx.font = `700 ${isMobileLayout ? 15.8 : 16.0}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.font = `700 ${Math.round(16.0 * scale * 10) / 10}px "Share Tech Mono", "IBM Plex Mono", monospace`;
     bCtx.fillStyle = fillSolid ? "#000000" : `rgba(255,255,255,${isHov ? 1.0 : 0.9})`;
     bCtx.fillText(tag, bx + w - 12, by + h * 0.5 + 0.5);
     bCtx.restore();
@@ -2317,25 +2595,34 @@
       rotY += dt * 0.62;
     }
 
+    const scale = getUiScale();
+    const usableCols = COLS - 2;
+    const sideW = Math.round(Math.max(24, Math.min(34, usableCols * 0.32)));
+    const sideCol = COLS - 1 - sideW;
+    const stageCols = Math.max(40, sideCol - 2.6);
+
     // 1. Top Status Bar
-    drawText(`↗${profile.name} / IN COMMUNICATION`, 1, 0.4, { alpha: 0.96, bold: true, size: 19.2 });
-    drawRightText(`${SITE_BRAND} ↗`, 0.4, { alpha: 0.94, bold: true, size: 19.2 });
+    drawText(`↗${profile.name} / IN COMMUNICATION`, 1, 0.4, { alpha: 0.96, bold: true, size: 19.2 * scale });
+    drawRightText(`${SITE_BRAND} ↗`, 0.4, { alpha: 0.94, bold: true, size: 19.2 * scale });
 
     // 2. Top-Right Live Typing Comms Box + Top-Left Audio Spectrum Analyzer
     const commState = drawCommMessageBox(now);
     drawAudioSpectrum(now, dt, commState);
 
-    // 3. Left Main Stage (~54 cols wide, rows 9.2..33.6)
+    // 3. Left Main Stage (fluidly expands to fill ~65% of screen width)
     const stageHeader = scrambleText(`TRACK: ${track.headerTitle}`, now);
-    const dotsCount = Math.max(2, 44 - stageHeader.length);
-    drawText(`${stageHeader}${".".repeat(dotsCount)}`, 1, 9.2, { alpha: 0.98, bold: true, size: 21.0 });
-    drawText(scrambleText(track.subtitle, now), 1, 10.7, { alpha: 0.86, size: 18.2 });
-    drawText(track.sceneTag, 1, 12.0, { alpha: 0.92, size: 18.0 });
+    const headerDotsTarget = Math.max(30, Math.round(stageCols * 0.88));
+    const dotsCount = Math.max(2, headerDotsTarget - stageHeader.length);
+    drawText(`${stageHeader}${".".repeat(dotsCount)}`, 1, 9.2, { alpha: 0.98, bold: true, size: 21.0 * scale });
+    drawText(scrambleText(track.subtitle, now), 1, 10.7, { alpha: 0.86, size: 18.2 * scale });
+    drawText(track.sceneTag, 1, 12.0, { alpha: 0.92, size: 18.0 * scale });
 
-    // Interactive 3D ASCII Model Viewport
+    // Interactive 3D ASCII Model Viewport (centered inside the left stage box)
+    const meshCols = Math.max(46, Math.min(72, Math.round(stageCols * 1.02)));
+    const meshSize = 18.4 * Math.min(1.06, scale);
     const meshRows = window.ASCII3D.renderMeshToGrid(
       track.mesh,
-      51,
+      meshCols,
       17,
       rotX,
       rotY,
@@ -2344,28 +2631,36 @@
       crtConfig.rasterMode,
       now / 1000
     );
+    bCtx.save();
+    bCtx.font = `500 ${meshSize}px "Share Tech Mono", "IBM Plex Mono", monospace`;
+    bCtx.fillStyle = "rgba(255,255,255,0.96)";
+    bCtx.textBaseline = "top";
+    const stageLeftPx = cellX(1);
+    const stageWidthPx = stageCols * CELL_W;
+    const meshPxW = bCtx.measureText("M".repeat(meshCols)).width;
+    const meshStartX = Math.max(stageLeftPx, Math.round(stageLeftPx + (stageWidthPx - meshPxW) * 0.5));
     meshRows.forEach((line, i) => {
-      drawText(line, 1, 13.7 + i, { alpha: 0.96, size: 18.4 });
+      bCtx.fillText(line, meshStartX, cellY(13.7 + i));
     });
+    bCtx.restore();
 
     // Register 3D drag area when no modal is open
     if (!activeModal) {
-      registerHit("stage-3d", 1, 13.2, 52, 17.8, () => {});
+      registerHit("stage-3d", 1, 13.2, stageCols, 17.8, () => {});
     }
 
     // Track Footer Caption
-    drawText(scrambleText(track.footerLine1, now), 1, 31.1, { alpha: 0.92, size: 18.0 });
-    drawText(scrambleText(track.footerLine2, now), 1, 32.5, { alpha: 0.84, size: 18.0 });
+    const maxFooterChars = Math.max(54, Math.round(stageCols * 1.25));
+    drawText(truncateClean(scrambleText(track.footerLine1, now), maxFooterChars), 1, 31.1, { alpha: 0.92, size: 18.0 * scale });
+    drawText(truncateClean(scrambleText(track.footerLine2, now), maxFooterChars), 1, 32.5, { alpha: 0.84, size: 18.0 * scale });
 
-    // 4. Right Sidebar (cols 56..82, rows 9.2..33.6 — Clean 5-Box Linktree Channel Selector)
-    const sideCol = 56;
-    const sideW = 26;
+    // 4. Right Sidebar (Clean 5-Box Linktree Channel Selector scaling organically with screen width)
     const sx = cellX(sideCol);
     const sw = sideW * CELL_W;
 
-    drawText("CODE / ART / PERSONAL", sideCol, 9.2, { alpha: 0.82, size: 17.5 });
-    drawText("CHANNEL SELECTOR", sideCol, 10.55, { alpha: 0.98, bold: true, size: 19.2 });
-    drawText(".".repeat(34), sideCol, 11.65, { alpha: 0.55, size: 16.5 });
+    drawText("CODE / ART / PERSONAL", sideCol, 9.2, { alpha: 0.82, size: 17.5 * scale });
+    drawText("CHANNEL SELECTOR", sideCol, 10.55, { alpha: 0.98, bold: true, size: 19.2 * scale });
+    drawText(".".repeat(Math.max(26, Math.round(sideW * 1.28))), sideCol, 11.65, { alpha: 0.55, size: 16.5 });
 
     const linkBoxes = getChannelLinkBoxes(tracks);
     const boxStartY = cellY(12.6);
@@ -2391,16 +2686,19 @@
     drawAnalogDeck(now, dt);
 
     // 6. Micro Status Line
-    drawText(`↳ ${statusLine}`, 1, 44.3, { alpha: 0.86, size: 17.2 });
+    drawText(`↳ ${statusLine}`, 1, 44.3, { alpha: 0.86, size: 17.2 * scale });
   }
 
-  // Modal Frame Helper (crisp 1px phosphor border + corner ticks + top-right X + bottom return bar)
+  // Modal Frame Helper (crisp 1px phosphor border + centered fluidly on any COLS x ROWS)
   function drawModalChrome(title, now, col = 12, row = 6.5, wCols = 60, hRows = 31) {
     if (isMobileLayout) {
       col = 1.0;
       row = 2.0;
-      wCols = 34.0;
-      hRows = 48.0;
+      wCols = COLS - 2.0;
+      hRows = ROWS - 4.0;
+    } else {
+      wCols = Math.min(COLS - 4, wCols);
+      col = Math.max(2, Math.round((COLS - wCols) * 0.5));
     }
 
     const anim = Math.max(0, Math.min(1, (now - modalOpenTime) / 140));
