@@ -1,4 +1,7 @@
-# SAKI-BOMB.CRT
+# SAKI-BOMB.IO
+
+https://saki-bomb1.github.io/Saki-Bomb/
+
 
 Retro monochrome phosphor CRT terminal portfolio featuring:
 - Custom WebGL CRT shader (phosphor gain, glyph glow, lens curvature, scanlines, 8 live phosphor colors)
